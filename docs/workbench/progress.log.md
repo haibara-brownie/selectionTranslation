@@ -45,3 +45,5 @@
 - [2026-08-27 00:50] 清理 | **crate 从 `seltrans-tauri` 改回 `seltrans`**。那个后缀当年是为了跟并存的 GTK 版错开二进制名，GTK 版删掉后只剩「装出来叫 seltrans、编出来叫别的」的困扰。产物现在是 `target/release/seltrans`，与 tauri.conf.json 的 productName 一致；`[[bin]]` 段可以整个删掉（默认就取包名）。顺带去掉启动日志里的 `tauri:` 前缀（也是当年区分两版用的）| 打包 → 装 0.3.3-1 → 托盘挂上面板、--help 印 seltrans，全过
 - [2026-08-27 00:50] 坑 | 删掉根 package 之后 cargo 警告 **virtual workspace 默认退回 `resolver = "1"`**——之前是根包的 `edition = "2024"` 隐含 resolver 3。两者 feature 统一规则不同，不显式写会让依赖特性集悄悄变。已在根 Cargo.toml 写死 `resolver = "3"` | —
 - [2026-08-27 00:50] 文档 | 发版 Release 说明里写着「Arch Linux 走 AUR 装，别用这里的包」，但 AUR 包根本没发布过，等于把 Arch 用户指到死路。改成指 `packaging/arch` 的 PKGBUILD | —
+- [2026-08-27 01:20] 发布 | **v0.3.4 已正式发布**（非草稿、标为 Latest），三平台七个产物齐。内容是 0.3.3 之后的仓库清理：删 GTK 界面、crate 改名回 seltrans、显式 resolver=3、文档校准。打 tag 前用 workflow_dispatch 手动跑了一遍 CI，确认改名在 macOS / Windows 上也编得过 | AUR PKGBUILD 跟到 0.3.4（sha256 验过），.SRCINFO 重生成
+- [2026-08-27 01:20] 坑 | GitHub 那次故障的余波：**tag 推上去仍然不触发发版 workflow**（普通 push 也丢过两次）。这次靠先前加的 `workflow_dispatch` 在 v0.3.4 上手动补触发解决——比删 tag 再推干净。注意手动触发用的是**所选 ref 上的** workflow 文件，所以这个开关只对加了它之后打的 tag 有效 | —

@@ -1,6 +1,6 @@
 pkgbase = seltrans
 	pkgdesc = Wayland / macOS / Windows 下的全局划词翻译，支持多家大模型、可切换翻译风格
-	pkgver = 0.3.3
+	pkgver = 0.3.4
 	pkgrel = 1
 	url = https://github.com/haibara-brownie/selectionTranslation
 	arch = x86_64
@@ -25,7 +25,7 @@ pkgbase = seltrans
 	optdepends = niri: 参考 /usr/share/doc/seltrans/niri-snippet.kdl 配置快捷键与浮动窗口规则
 	options = !lto
 	options = !debug
-	source = seltrans-0.3.3.tar.gz::https://github.com/haibara-brownie/selectionTranslation/archive/refs/tags/v0.3.3.tar.gz
-	sha256sums = a0fd9064e8fca3eacb9c36fd43e47d2902f45b0383557db5bb1358db005326ab
+	source = seltrans-0.3.4.tar.gz::https://github.com/haibara-brownie/selectionTranslation/archive/refs/tags/v0.3.4.tar.gz
+	sha256sums = 2230b5bffb3e3c2cdce2523df2be5241f29ab4c253f9f8e10460b24201650a56
 
 pkgname = seltrans
