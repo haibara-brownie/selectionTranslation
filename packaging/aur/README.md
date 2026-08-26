@@ -2,7 +2,7 @@
 
 这里是发布到 [AUR](https://aur.archlinux.org) 的 `seltrans` 包。AUR 本身是一个独立的 git 仓库，这份是镜像，改完记得两边都推。
 
-**0.3.0 起打的是 Tauri 2 版**（workspace 成员 `src-tauri`，二进制 `seltrans-tauri`，装成 `/usr/bin/seltrans`）。老的 GTK4/libadwaita 版停在 `v0.1.0-gtk` tag，不再维护。
+**0.3.0 起打的是 Tauri 2 版**（workspace 成员 `src-tauri`，装到 `/usr/bin/seltrans`）。老的 GTK4/libadwaita 版停在 `v0.1.0-gtk` tag，不再维护。
 
 迁移期曾经刻意让这份 PKGBUILD 停在 GTK 版不动（那时 Tauri 版功能还没追平，换过去等于让已装用户倒退）。三平台可用之后已经切完，那段权衡不再适用，删掉了。
 

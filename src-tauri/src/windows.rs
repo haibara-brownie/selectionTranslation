@@ -265,7 +265,7 @@ pub fn open_popup<R: Runtime>(
     // 而划词翻译的全部价值就在于按下快捷键就出来。
     //
     // 非常驻（命令行单次调用）则照常销毁，让进程正常退出 —— 否则用户跑一次
-    // `seltrans-tauri popup` 就多一个看不见的常驻进程。
+    // `seltrans popup` 就多一个看不见的常驻进程。
     if app.state::<Resident>().0 {
         let w = win.clone();
         win.on_window_event(move |ev| {

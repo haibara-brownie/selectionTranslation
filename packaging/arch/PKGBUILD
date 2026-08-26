@@ -66,9 +66,8 @@ build() {
 package() {
     cd "$(_root)"
 
-    # 装成 `seltrans`（二进制本名是 seltrans-tauri）—— niri 配置里写的是
-    # `spawn "seltrans"`，改名字就得连着改那边
-    install -Dm755 target/release/seltrans-tauri "$pkgdir/usr/bin/seltrans"
+    # niri 配置里写的是 `spawn "seltrans"`，改名字就得连着改那边
+    install -Dm755 target/release/seltrans "$pkgdir/usr/bin/seltrans"
 
     install -Dm644 data/xyz.brownie.SelectionTranslation.svg \
         "$pkgdir/usr/share/icons/hicolor/scalable/apps/xyz.brownie.SelectionTranslation.svg"

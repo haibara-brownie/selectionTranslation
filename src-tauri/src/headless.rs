@@ -2,7 +2,7 @@
 //!
 //! **这些必须在 Tauri 初始化之前跑完并退出。** 进了 Tauri 的 argv 会被
 //! single-instance 插件转交给常驻实例，然后本进程直接退出 —— 那时候
-//! `seltrans-tauri translate --text hi` 的行为就变成「让常驻实例弹个窗口」，
+//! `seltrans translate --text hi` 的行为就变成「让常驻实例弹个窗口」，
 //! 而不是「在终端里打印译文」，完全不是用户要的。
 //!
 //! 逻辑和 GTK 版的 `src/main.rs` 一致，共用 `seltrans-core`。
@@ -51,7 +51,7 @@ fn translate(args: &[String]) -> i32 {
     }
 
     let Some(provider) = cfg.active_provider().cloned() else {
-        eprintln!("seltrans: 还没有配置任何模型供应商，先运行 `seltrans-tauri settings`");
+        eprintln!("seltrans: 还没有配置任何模型供应商，先运行 `seltrans settings`");
         return 1;
     };
     let Some(prompt) = cfg.active_prompt().cloned() else {
@@ -143,7 +143,7 @@ fn show_log(args: &[String]) -> i32 {
 /// 所以只做说明，把人引到设置界面去。
 fn autostart(_args: &[String]) -> i32 {
     println!(
-        "开机自启请在设置界面里开关：seltrans-tauri settings general\n\
+        "开机自启请在设置界面里开关：seltrans settings general\n\
          （Tauri 版的自启由插件按平台实现：Linux 写 XDG autostart、\
          macOS 写 LaunchAgent、Windows 写注册表，命令行拿不到它的句柄）"
     );

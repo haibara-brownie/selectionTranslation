@@ -83,7 +83,7 @@ info "编译 release 版本（第一次会久一点）"
 #
 # 装成 `seltrans` 这个名字，niri 里的 `spawn "seltrans"` 就不用改。
 mkdir -p "$BIN_DIR"
-install -m755 "${REPO_DIR}/target/release/seltrans-tauri" "${BIN_DIR}/seltrans"
+install -m755 "${REPO_DIR}/target/release/seltrans" "${BIN_DIR}/seltrans"
 ok "已安装 ${BIN_DIR}/seltrans（$(du -h "${BIN_DIR}/seltrans" | cut -f1)）"
 
 case ":${PATH}:" in

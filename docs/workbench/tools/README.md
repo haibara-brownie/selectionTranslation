@@ -34,7 +34,7 @@ niri msg -j windows | jq '.[] | select(.is_focused) | .app_id'
 在**无头的嵌套 Wayland 会话**里跑起界面并截图，跟真实桌面完全隔离。
 
 ```bash
-docs/workbench/tools/shoot.sh /tmp/out.png ./target/release/seltrans-tauri settings
+docs/workbench/tools/shoot.sh /tmp/out.png ./target/release/seltrans settings
 SHOOT_W=1280 SHOOT_H=720 SHOOT_WAIT=16 docs/workbench/tools/shoot.sh /tmp/out.png <命令...>
 ```
 
@@ -42,7 +42,7 @@ SHOOT_W=1280 SHOOT_H=720 SHOOT_WAIT=16 docs/workbench/tools/shoot.sh /tmp/out.pn
 或者不想往人家正在用的桌面上弹窗口。
 
 **注意**：single-instance 插件会让嵌套会话里新起的实例把 argv 递给真实桌面上
-那个常驻实例然后自己退出 —— 截出来会是黑屏。先 `pkill -x seltrans-tauri`。
+那个常驻实例然后自己退出 —— 截出来会是黑屏。先 `pkill -x seltrans`。
 
 ## 直接在真实桌面上验证时
 
@@ -62,7 +62,7 @@ SHOOT_W=1280 SHOOT_H=720 SHOOT_WAIT=16 docs/workbench/tools/shoot.sh /tmp/out.pn
 
 ```bash
 dbus-run-session -- bash -c '
-  ./target/release/seltrans-tauri tray 2>/dev/null &      # 先起应用，此时没有 watcher
+  ./target/release/seltrans tray 2>/dev/null &      # 先起应用，此时没有 watcher
   sleep 5
   python3 docs/workbench/tools/fake-sni-watcher.py &      # 面板姗姗来迟
   sleep 6

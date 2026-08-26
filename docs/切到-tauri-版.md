@@ -30,8 +30,9 @@ GTK4 / libadwaita 只在 Linux 上够用。要支持 macOS 和 Windows，界面�
 
 换掉的时候动了这几处：
 
-- 编译目标 `seltrans` → `seltrans-tauri`；装进去的名字**仍叫 `seltrans`**，
-  这样 niri 配置里的 `spawn "seltrans" "popup"` 不用改
+- 编译目标换成 `src-tauri`；装进去的名字**仍叫 `seltrans`**，这样 niri 配置里的
+  `spawn "seltrans" "popup"` 不用改（迁移期二进制一度叫 `seltrans-tauri`，
+  是为了跟并存的 GTK 版错开，0.3.3 删掉 GTK 版之后改回 `seltrans`）
 - 运行时依赖 `gtk4 libadwaita` → `webkit2gtk-4.1 gtk3`
   （**不需要 libayatana-appindicator**：Linux 托盘走 ksni，纯 D-Bus）
 - 构建依赖多了 `nodejs` 和 `pnpm`

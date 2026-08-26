@@ -61,7 +61,8 @@ jobs:
           | macOS（Intel 和 Apple Silicon 通用） | `.dmg` |
           | Windows | `.msi`，或 `-setup.exe`（NSIS） |
 
-          Arch Linux 走 AUR 装，别用这里的包。
+          Arch Linux：AUR 包还没发布（没有 AUR 账号）。仓库里带了 PKGBUILD，
+          `cd packaging/arch && makepkg -si` 就能装成 pacman 管得着的包。
 
           Linux 的 `.deb` / `.rpm` / `.AppImage` 在 Ubuntu 24.04 上构建，需要
           glibc 2.39 或更新。更老的发行版请自行从源码编译。
@@ -201,9 +202,8 @@ jobs:
       - name: 装前端依赖
         run: pnpm install --frozen-lockfile
 
-      # 注意：tauri build 只编 src-tauri 这一个 package（cargo 在 src-tauri/
-      # 目录下跑，只构建当前包），所以 mac / Windows 上**不会**去碰仓库根的
-      # seltrans 包——那个是 GTK4 版，只有 Linux 编得动。
+      # 注意：tauri build 只编 src-tauri 这一个 package —— cargo 在 src-tauri/
+      # 目录下跑，只构建当前包，不会顺带去编 workspace 里的其他成员。
       - name: tauri build
         uses: tauri-apps/tauri-action@action-v1.0.0
         env:

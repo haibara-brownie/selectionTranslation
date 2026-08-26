@@ -90,9 +90,9 @@ fn parse(args: &[String]) -> (String, TranslateRequest, Option<String>) {
 }
 
 fn help() {
-    // 印哪个名字取决于用户实际是怎么调起来的：包里装成 `seltrans`，
-    // 开发时直接跑 `target/release/seltrans-tauri`。写死一个的话，
-    // 另一种场景下照着复制会得到 command not found。
+    // 印哪个名字取决于用户实际是怎么调起来的。现在包里和 target/release 下
+    // 都叫 `seltrans`，但 mac 的 .app 里是 `Contents/MacOS/seltrans`、用户也
+    // 可能自己改名，写死一个的话照着复制就可能 command not found。
     let exe = std::env::args()
         .next()
         .as_deref()
@@ -113,8 +113,8 @@ fn help() {
         ("log [-f]", "查看运行日志"),
         ("--version", "显示版本"),
     ];
-    // 对齐得算出来不能手数：exe 长度会变（seltrans / seltrans-tauri），
-    // 而且 `<文本>` 这类全角字符占两列，chars().count() 会少算。
+    // 对齐得算出来不能手数：exe 名长度不固定，而且 `<文本>` 这类全角字符
+    // 占两列，chars().count() 会少算。
     let width = |s: &str| {
         s.chars()
             .map(|c| if c.is_ascii() { 1 } else { 2 })
@@ -151,8 +151,8 @@ translate 的输入优先级：--text > 管道输入 > 当前选中的文本
 ///
 /// 为什么需要这一步：合成器靠 app-id 认窗口 —— niri 的窗口规则（浮动、尺寸、
 /// 停在右上角）全靠它匹配，图标查找也靠它。而 GTK3 在 Wayland 下的 app-id
-/// 取自 `g_get_prgname()`，默认就是**二进制文件名**，于是变成 `seltrans-tauri`，
-/// 规则一条都匹配不上，弹窗会被当成普通窗口平铺进布局里。
+/// 取自 `g_get_prgname()`，默认就是**二进制文件名**（`seltrans`），而规则匹配的是
+/// `xyz.brownie.SelectionTranslation`，一条都对不上，弹窗会被当成普通窗口平铺进布局里。
 ///
 /// `tauri.conf.json` 的 `enableGTKAppId` 只管 GtkApplication 的 id（D-Bus 那套），
 /// 管不到 Wayland 的 app-id，两者是两回事。所以这里显式设 prgname。
@@ -182,13 +182,13 @@ fn main() {
         _ => {}
     }
     if matches!(cmd.as_str(), "translate" | "log" | "logs" | "autostart") {
-        logging::startup(&format!("tauri:{cmd}"));
+        logging::startup(&cmd);
         if let Some(code) = headless::run(&cmd, &args) {
             std::process::exit(code);
         }
     }
 
-    logging::startup(&format!("tauri:{cmd}"));
+    logging::startup(&cmd);
 
     // 配置在编译期就烘进来了，这里先拿出来设 app-id，最后再交给 run()
     let ctx = tauri::generate_context!();
@@ -325,7 +325,7 @@ fn main() {
             // 「打开到指定页」变成「打开上次那页」。宁可每次重建，也别让入口失真。
             //
             // 非常驻模式（命令行单次调用）保持默认：窗口关了就该退出，否则用户跑一次
-            // `seltrans-tauri settings` 就多一个看不见的常驻进程。
+            // `seltrans settings` 就多一个看不见的常驻进程。
             //
             // **只拦 `code: None`（窗口全关触发的那种）。** 显式的 `app.exit(0)` ——
             // 托盘菜单的「退出」走的就是它 —— 同样以 `ExitRequested` 的形式经过这里，

@@ -1,14 +1,12 @@
 [package]
-name = "seltrans-tauri"
+name = "seltrans"
 version.workspace = true
 edition.workspace = true
-description = "划词翻译 —— Tauri 界面层"
+description = "划词翻译 —— 界面层"
 
-# 二进制名跟 GTK 版错开，两版共存到 P5 切换为止。
-# 现在装到 ~/.local/bin 的还是 GTK 版，别覆盖用户日常在用的东西。
-[[bin]]
-name = "seltrans-tauri"
-path = "src/main.rs"
+# 不写 [[bin]]：默认就是 src/main.rs、名字取包名，跟 tauri.conf.json 的
+# productName 一致。曾经叫 seltrans-tauri，是为了跟并存的 GTK 版错开二进制名；
+# GTK 版删掉之后那个后缀只剩下「装出来叫 seltrans、编出来叫别的」的困扰。
 
 [dependencies]
 seltrans-core = { path = "../crates/seltrans-core" }

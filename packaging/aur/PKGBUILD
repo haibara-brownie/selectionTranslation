@@ -83,9 +83,8 @@ package() {
   cd "$_repo-$pkgver"
   local _appid=xyz.brownie.SelectionTranslation
 
-  # 装成 `seltrans`（二进制本名是 seltrans-tauri）—— niri 配置里写的是
-  # `spawn "seltrans"`，改名字就得连着改那边
-  install -Dm755 "target/release/$pkgname-tauri" "$pkgdir/usr/bin/$pkgname"
+  # niri 配置里写的是 `spawn "seltrans"`，改名字就得连着改那边
+  install -Dm755 "target/release/$pkgname" "$pkgdir/usr/bin/$pkgname"
 
   install -Dm644 "data/$_appid.svg" \
     "$pkgdir/usr/share/icons/hicolor/scalable/apps/$_appid.svg"

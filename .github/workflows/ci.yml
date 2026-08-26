@@ -32,7 +32,7 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # ── 主检查：seltrans-core + seltrans-tauri ────────────────────────────────
+  # ── 主检查：seltrans-core + seltrans（界面层）────────────────────────────────
   # 这是拦门的那道，跑在正式发布（GA）的 ubuntu-24.04 上，不用 preview 镜像。
   check:
     name: 检查（core + Tauri）
@@ -98,6 +98,7 @@ jobs:
       # 静默跳过另外两个 crate 还报 ok。保持带着，免得以后再加 crate 时重蹈覆辙。
       - name: cargo fmt
         run: cargo fmt --all --check
+
       - name: cargo clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
 
