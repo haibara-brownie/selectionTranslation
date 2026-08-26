@@ -8,7 +8,7 @@
 # 装完之后 pacman 就管得着它了：`pacman -Qi seltrans` 看信息、`pacman -R seltrans` 卸载。
 
 pkgname=seltrans
-pkgver=0.3.3
+pkgver=0.3.4
 pkgrel=1
 pkgdesc="Wayland / macOS / Windows 下的全局划词翻译，支持多家大模型、可切换翻译风格"
 arch=('x86_64' 'aarch64')

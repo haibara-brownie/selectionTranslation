@@ -3815,7 +3815,7 @@ dependencies = [
 
 [[package]]
 name = "seltrans"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "async-channel",
  "dirs 6.0.0",
@@ -3838,7 +3838,7 @@ dependencies = [
 
 [[package]]
 name = "seltrans-core"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "arboard",
  "async-channel",
