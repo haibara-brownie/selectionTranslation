@@ -9,7 +9,7 @@ Linux / macOS / Windows 上的全局划词翻译。**选中任意界面里的文
 - 七种翻译风格随时切换（通用 / GitHub / 科学论文 / 口语 / 术语解释 / 报错解读 / 中译英）
 - 十家模型供应商预设，选中即自动填好 base_url，模型列表实时拉取
 - 常驻托盘，Catppuccin 配色，跟随系统深浅色
-- 单文件二进制约 9 MB，运行时只依赖桌面本来就有的 gtk4 / libadwaita
+- 单文件二进制，界面由系统自带的 WebView 渲染（Linux 是 WebKitGTK、macOS 是 WKWebView、Windows 是 WebView2），不打包 Chromium
 
 <p align="center">
   <img src="docs/images/popup.png" width="560" alt="翻译弹窗：上面是原文，下面是流式吐出的译文">
@@ -19,12 +19,23 @@ Linux / macOS / Windows 上的全局划词翻译。**选中任意界面里的文
 
 ## 快速开始
 
-### Linux（Arch / niri）
+### Linux
+
+**Debian / Ubuntu / Fedora**：从 [Releases](https://github.com/haibara-brownie/selectionTranslation/releases) 下 `.deb` / `.rpm` 装即可；不想装进系统就用 `.AppImage`，`chmod +x` 后直接跑。
+
+**Arch**：仓库里有 PKGBUILD，出来的是 pacman 管得着的正经包。
 
 ```bash
-# 1. 装依赖
-pac rust gtk4 libadwaita wl-clipboard ydotool
-systemctl --user enable --now ydotool
+git clone https://github.com/haibara-brownie/selectionTranslation.git
+cd selectionTranslation/packaging/arch && makepkg -si
+```
+
+**从源码装（任意发行版）**：
+
+```bash
+# 1. 装依赖（Arch 的包名，别的发行版自行对应）
+pac rust pnpm webkit2gtk-4.1 gtk3 wl-clipboard ydotool
+systemctl --user enable --now ydotool     # 模拟 Ctrl+C 兜底取词要用
 
 # 2. 编译安装
 git clone https://github.com/haibara-brownie/selectionTranslation.git
@@ -33,6 +44,10 @@ cd selectionTranslation
 ```
 
 `install.sh` 会编译、装二进制和图标、写 niri 快捷键与窗口规则（**改 `config.kdl` 前先备份**）、开机自启并拉起托盘。加 `--no-niri` 不碰 niri 配置，加 `--no-autostart` 不设自启，`--uninstall` 卸载。
+
+> Arch 上**不要同时用 `install.sh` 和 PKGBUILD**：前者装到 `~/.local/bin`，在 PATH 里会盖住包管理器装的 `/usr/bin/seltrans`，升级时会出现「装了新版但跑的还是旧版」。二选一。
+
+> 快捷键与浮动窗口规则只有 niri 是自动配好的。别的合成器请照 `data/niri-snippet.kdl` 的内容，在自己的配置里绑一个键执行 `seltrans popup`。
 
 ### macOS
 
@@ -108,7 +123,7 @@ macOS 是 NSMenu、Windows 又是第三种，配色和字体都跟应用对不�
 | 右键 | 完整菜单：切风格、切供应商、设置、看日志、开关自启、退出 |
 | 悬停 | 显示当前供应商 / 模型 / 风格 / 目标语言 |
 
-常驻还有个实际好处：快捷键触发时是复用这个进程，省掉 GTK 冷启动，弹窗几乎瞬间出来。收起弹窗只是把窗口藏起来，进程和图标都还在。
+常驻还有个实际好处：快捷键触发时是复用这个进程，省掉 WebView 冷启动，弹窗几乎瞬间出来。收起弹窗只是把窗口藏起来，进程和图标都还在。
 
 ### 翻译风格
 
@@ -136,16 +151,6 @@ echo "hello" | seltrans translate  # 也吃管道
 seltrans autostart on|off          # 开关开机自启
 seltrans log -f                    # 跟踪运行日志
 ```
-
-迁移中的 Tauri 版是另一个二进制，子命令基本一致：
-
-```bash
-seltrans-tauri popup [--text ...] [--input]
-seltrans-tauri settings [general|providers|prompts|about]
-seltrans-tauri tray
-```
-
-两个二进制**共用同一份配置和日志**，可以随时来回切。
 
 一条语义约定：**显式敲子命令 = 单次调用**，窗口关了进程就退（终端里跑一次不会留下
 看不见的后台进程）；**不带子命令启动**（双击图标 / 开始菜单）= 常驻托盘，关窗口只是收起。
@@ -223,7 +228,7 @@ Unix 上权限是 `0600`（里面有 API key）。
 
 这一点很重要，因为 CSS 的 `font-family` 是**逐字符**回退的 —— 列表里第一个有该字形的字体就赢了。而 JetBrains Maple Mono 这类字体自带汉字，光靠回退顺序的话选它当拉丁字体就会把「中文字体」那档彻底架空。
 
-所以不靠回退顺序猜。GTK 版：译文和原文区给汉字范围打 `GtkTextTag`，界面上的按钮、标签则遍历控件树逐个挂 Pango 属性。Tauri 版：用 `@font-face` 的 `unicode-range` 把两档**各自钉死**在自己的字符区间。结果都是同一行里 `lockfile` 用 Maple、汉字用衬线，泾渭分明。
+所以不靠回退顺序猜，改用 `@font-face` 的 `unicode-range` 把两档**各自钉死**在自己的字符区间。结果是同一行里 `lockfile` 用 Maple、汉字用衬线，泾渭分明。
 
 > **中文字体那一档，要选真的有汉字的字体。**
 > 举个真实的坑：`HarmonyOS Sans` 是纯拉丁族，**没有汉字**，带汉字的是 `HarmonyOS Sans SC`。
@@ -331,29 +336,15 @@ Wayland 下拿不到全局光标坐标，这是没法绕开的。弹窗固定在
 图标是**内嵌进二进制、启动时光栅化成 ARGB32 再经 D-Bus 递给面板**的，不走图标主题查找 —— 面板通常在自己启动时就把图标主题缓存住了，之后新装的图标按名字找不到，只会显示个首字母兜底（实测就是这样）。
 </details>
 
-<details>
-<summary>写主题 CSS 踩过的坑</summary>
-
-**别用裸的 `.background` 选择器** —— GtkPopover 自己也带这个样式类，一刷就会在弹层外面露出一圈窗口底色的方块。要用 `window`。
-
-GTK4 的 popover **默认没有任何出现动画**（GTK3 有，GTK4 去掉了），得自己写 `@keyframes`。
-
-CssProvider 默认静默忽略解析错误，接上 `parsing-error` 信号写进日志，才不会改坏了自己不知道。
-
-**CSS 动画只在样式变化时重播**，而 popover 的节点是复用的 —— 第二次打开样式没变就不播了。解法是准备两套一模一样、只是名字不同的 `@keyframes`，每次 `map` 时在两个类之间来回切，强制 `animation-name` 变化。
-
-**下拉搜索默认是前缀匹配**，`GtkDropDown` / `AdwComboRow` 的 `search-match-mode` 要显式设成 `Substring`（该属性需要 libadwaita 1.6+）。
-</details>
-
 ---
 
 ## 开发
 
 仓库是一个 cargo workspace，分**核心**与**界面**两层：核心不碰任何 GUI 工具包。
-这条线是为支持 mac / Windows 划的 —— 换界面时核心那半边原样搬走。
+这条线是为支持 mac / Windows 划的 —— 换界面时核心那半边原样搬走，事后证明这笔账划算。
 
-界面层目前**有两套并存**：能用的 GTK4 版，和迁移中的 Tauri 版。
-日常用的是 GTK 版；Tauri 版还只有弹窗，追平之后会取代它。
+界面是 **Tauri 2**。上一代的 GTK4 / libadwaita 界面已于 0.3.3 删除，
+要回到那一版用 `v0.1.0-gtk` tag。
 
 ```
 crates/seltrans-core/src/     核心逻辑（零 GUI 依赖，三平台通用）
@@ -365,16 +356,7 @@ crates/seltrans-core/src/     核心逻辑（零 GUI 依赖，三平台通用）
 ├── typography.rs   汉字区间表 + 按脚本分档的字体 CSS
 └── selection/      取词，按平台切（mod.rs / linux.rs / unsupported.rs）
 
-src/                          界面层 ①：GTK4 / libadwaita（当前可用）
-├── main.rs         CLI 分发：popup / tray / settings / translate / log / autostart
-├── popup.rs        翻译弹窗 + 常驻模式 + 托盘命令派发
-├── settings_ui.rs  配置界面
-├── theme.rs        把 palette 翻译成 GTK 认识的 CSS
-├── fonts.rs        字体家族枚举 + Pango 属性按脚本分字体
-├── tray.rs         StatusNotifierItem 托盘
-└── autostart.rs    ~/.config/autostart 里的 desktop 文件读写
-
-src-tauri/src/                界面层 ②：Tauri 2（迁移中）
+src-tauri/src/                界面层：Tauri 2
 ├── main.rs         CLI 分流 + 插件注册 + Wayland app-id
 ├── windows.rs      窗口创建与复用、取词时序
 ├── cmds.rs         弹窗用的命令（薄搬运层，不放业务逻辑）
@@ -398,42 +380,38 @@ ui/                           Tauri 的前端（Vite + TypeScript，无框架）
 平台相关的部分（取词、托盘、快捷键、自启）不属于 core。
 
 ```bash
-cargo build --workspace                  # 编译（GTK 版 + Tauri 版）
-cargo clippy --workspace --all-targets -- -D warnings   # 静态检查
-cargo fmt --check
-cargo test --workspace                   # 测试
+pnpm install
+pnpm tauri dev                           # 开发（会同时起 vite）
+pnpm tauri build --no-bundle             # 出一个能独立跑的二进制
 
-pnpm install && pnpm tauri dev           # 开发时跑 Tauri 版（会同时起 vite）
-pnpm tauri build --no-bundle             # 出一个能独立跑的 Tauri 二进制
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+cargo test --workspace
 ```
 
-> **`--workspace` 不能省。** 仓库根的 `Cargo.toml` 既是 workspace 根又是一个 package，
-> 裸跑 `cargo build` / `cargo test` / `cargo clippy` **只作用于根包**，会静默跳过
-> core 和 Tauri 那两个 crate 然后报 ok。
-
-> **要能独立运行的 Tauri 二进制，必须走 `tauri build`，不能用 `cargo build --release`。**
+> **要能独立运行的二进制，必须走 `tauri build`，不能用 `cargo build --release`。**
 > Tauri 靠 `tauri` 依赖有没有开 `custom-protocol` 特性来判断 dev / 生产
 > （它的 build.rs 里就一行：`let dev = !has_feature("custom-protocol")`），
 > 只有 `tauri build` 会加这个特性。`cargo build` 编出来的二进制会去连 `devUrl`，
 > 窗口一片空白、左上角写着 `Connection refused` —— 跟 `--release` 与否无关。
 
-技术栈：Rust 2024 + GTK4 / libadwaita（`gtk4` 0.11、`libadwaita` 0.9）+ Tauri 2.11、tokio、reqwest（rustls）、ksni（托盘）、jiff（时间戳）；前端 Vite 7 + TypeScript，不上框架。无数据库，配置落 XDG 目录。
+技术栈：Rust 2024 + Tauri 2.11、tokio、reqwest（rustls）、ksni（Linux 托盘）、jiff（时间戳）；前端 Vite 7 + TypeScript，不上框架。无数据库，配置落各平台的标准目录。
 
-### 迁移进度
+### 从 GTK 迁到 Tauri（已完成）
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | P0 | 抽出 `seltrans-core`，核心逻辑与 GUI 解耦 | 完成 |
 | P1 | Tauri 骨架 + 翻译弹窗 | 完成 |
 | P2 | 设置界面四页搬到 Tauri | 完成 |
-| P3 | mac / Windows 取词、托盘、自启、单实例 | 完成，mac / Windows 均已真机验证 |
-| P4 | 三平台打包 CI | 完成，v0.3.0 三平台发版任务通过 |
-| P5 | 删掉 GTK 版 | **未做**，等 Tauri 版在日常使用中站住脚 |
+| P3 | mac / Windows 取词、托盘、自启、单实例 | 完成，两边都真机验证过 |
+| P4 | 三平台打包 CI | 完成 |
+| P5 | Tauri 版取代 GTK 版成为发布产物 | 完成，0.3.0 起发布 Tauri 版，0.3.3 删掉 GTK 代码 |
 
-两套界面目前并存：`seltrans`（GTK4，日常在用）和 `seltrans-tauri`（迁移中）。
-切换之前会给 GTK 版打 tag 留退路。
+`src/` 下的 GTK 代码还没删——留着不碍事，删掉是不可逆的。要回到那一版用
+`v0.1.0-gtk` tag。
 
-### Tauri 版的已知限制
+### 已知限制
 
 - **全局快捷键在 Linux 上只能由合成器提供**。Wayland 没有对应协议，Tauri 的
   global-shortcut 插件在 Wayland 下注册会"成功"但回调永不触发（上游长期未决）。

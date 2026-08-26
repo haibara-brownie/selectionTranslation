@@ -93,61 +93,19 @@ jobs:
       - name: 装前端依赖
         run: pnpm install --frozen-lockfile
 
-      # --all 不能省：仓库根 Cargo.toml 既是 workspace 根又是一个 package，
-      # 裸跑 `cargo fmt --check` 只作用于根包，其他 crate 会被静默跳过还报 ok。
+      # `--all` / `--workspace` 带着：根 Cargo.toml 现在是纯 workspace 根，
+      # 不带也不会漏，但曾经它同时是 GTK 版的 package，裸跑只作用于根包、
+      # 静默跳过另外两个 crate 还报 ok。保持带着，免得以后再加 crate 时重蹈覆辙。
       - name: cargo fmt
         run: cargo fmt --all --check
-
-      # 同理，--workspace 不能省。
-      #
-      # --exclude seltrans：根包是 GTK4 版，要求 gtk4 >= 4.18、libadwaita >= 1.7
-      # （Cargo.toml 里开了 feature v4_18 / v1_7），而 ubuntu-24.04 只有
-      # GTK 4.14 + libadwaita 1.5，system-deps 会直接判版本不足而失败。
-      # 根包的检查单独放到下面的 gtk job（ubuntu-26.04）上。
       - name: cargo clippy
-        run: cargo clippy --workspace --exclude seltrans --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: cargo test
-        run: cargo test --workspace --exclude seltrans
+        run: cargo test --workspace
 
       - name: pnpm build
         run: pnpm build
-
-  # ── GTK4 版（仓库根 package seltrans）─────────────────────────────────────
-  # 单独一个 job，只因为 runner 镜像的 GTK 版本：
-  #   ubuntu-24.04 → GTK 4.14 / libadwaita 1.5   ✗ 不满足 v4_18 / v1_7
-  #   ubuntu-26.04 → GTK 4.22 / libadwaita 1.9   ✓
-  # ubuntu-26.04 目前还是 public preview 镜像。它要是抽风把 PR 全卡住，
-  # 临时在这个 job 上加一行 `continue-on-error: true` 就行。
-  #
-  # 迁移 P5 删掉 GTK 代码之后，整个 job 一起删。
-  gtk:
-    name: 检查（GTK4 版）
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - name: 装系统依赖
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libgtk-4-dev \
-            libadwaita-1-dev
-
-      # 同上，版本见 rust-toolchain.toml
-      - name: 装工具链（版本见 rust-toolchain.toml）
-        run: rustup toolchain install --no-self-update
-
-      - uses: Swatinem/rust-cache@v2.9.2
-        with:
-          # 和上面 check job 的编译产物不通用（不同 OS 镜像），分开存
-          key: gtk
-
-      - name: cargo build
-        run: cargo build -p seltrans
-
-      - name: cargo clippy
-        run: cargo clippy -p seltrans --all-targets -- -D warnings
 
   # ── mac / Windows 的编译检查 ─────────────────────────────────────────────
   #
@@ -189,10 +147,9 @@ jobs:
       - name: cargo check
         env:
           AWS_LC_SYS_PREBUILT_NASM: 1
-        # --exclude seltrans：根 package 是 GTK4 版，只在 Linux 上编得动
-        run: cargo check --workspace --exclude seltrans --all-targets
+        run: cargo check --workspace --all-targets
 
       - name: cargo clippy
         env:
           AWS_LC_SYS_PREBUILT_NASM: 1
-        run: cargo clippy --workspace --exclude seltrans --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
