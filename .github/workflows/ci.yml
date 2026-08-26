@@ -15,6 +15,9 @@ on:
     # 不用在这里重复编译一遍
     branches: ['**']
   pull_request:
+  # 手动触发。留着有两个用处：依赖更新后想重跑一遍而不必造一个空提交；
+  # 以及 push 触发出问题时，用它区分「Actions 整体不工作」和「只有 push 失灵」。
+  workflow_dispatch:
 
 # 只读就够了，CI 不写任何东西
 permissions:

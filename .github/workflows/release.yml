@@ -11,6 +11,10 @@ on:
   push:
     tags:
       - 'v*'
+  # 手动触发：在页面上选一个已有的 tag 跑。用于某个平台的 job 挂了要单独重来、
+  # 或者 tag 推上去了却没触发的时候补一次 —— 不必删 tag 再推一遍。
+  # 选分支跑也不会出错，但 Release 会以分支名命名，通常不是你想要的。
+  workflow_dispatch:
 
 # tauri-action 要往 Release 上传资产
 permissions:
