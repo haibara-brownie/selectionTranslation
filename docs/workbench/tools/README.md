@@ -51,3 +51,30 @@ SHOOT_W=1280 SHOOT_H=720 SHOOT_WAIT=16 docs/workbench/tools/shoot.sh /tmp/out.pn
   截图抓不到 120~150ms 的动画。
 - **不要用 `pkill -f`** 关自己起的进程：模式会匹配到 Bash 工具自己的 shell，
   退出码 144。用 `pkill -x <名字>` 或 `niri msg action close-window --id <id>`。
+
+## `fake-sni-watcher.py`（Linux）
+
+一个最小的 `org.kde.StatusNotifierWatcher`，用来复现**「应用比桌面面板先起来」**
+那个只在开机时才发生的竞态。
+
+登录之后面板一直在，怎么重启应用都复现不出来；配 `dbus-run-session` 起一条干净的
+会话总线就能把时序倒过来：
+
+```bash
+dbus-run-session -- bash -c '
+  ./target/release/seltrans-tauri tray 2>/dev/null &      # 先起应用，此时没有 watcher
+  sleep 5
+  python3 docs/workbench/tools/fake-sni-watcher.py &      # 面板姗姗来迟
+  sleep 6
+  busctl --user get-property org.kde.StatusNotifierWatcher \
+    /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems
+'
+```
+
+**通过的样子**：应用日志里 `托盘还没挂上，等面板出现` → `托盘已挂上面板` 成对出现，
+脚本打印 `收到注册：org.kde.StatusNotifierItem-<pid>-1`，`busctl` 查出来的列表里有它。
+只有第一条、没有第二条，说明补注册那条路断了。
+
+**写这类假服务的坑**：dbus-python 的 `BusName` 对象一旦被 GC 就会**释放名字**。
+写成 `dbus.service.BusName(...)` 不赋值，名字 claim 完立刻就没 —— 对端的表现是
+「刚看到名字出现就又收到 ServiceUnknown」，很容易误判成被测程序的 bug。踩过一次。

@@ -367,12 +367,26 @@ mod imp {
             icons,
         };
 
-        // 在 Tauri 的全局 tokio 运行时上注册。用 block_on 而不是 spawn，是为了让
-        // 「面板没有 StatusNotifierWatcher」这种失败当场返回给调用方；这一步只是一次
-        // D-Bus 握手，不会明显拖慢启动。block_on 里 spawn 出来的 ksni 后台任务会留在
-        // 同一个运行时上继续跑。
-        let handle = tauri::async_runtime::block_on(tray.spawn())
-            .map_err(|e| format!("托盘注册失败（面板可能没有提供 StatusNotifierWatcher）：{e}"))?;
+        // 在 Tauri 的全局 tokio 运行时上注册。用 block_on 而不是 spawn，是为了让注册
+        // 失败当场返回给调用方；这一步只是一次 D-Bus 握手，不会明显拖慢启动。
+        // block_on 里 spawn 出来的 ksni 后台任务会留在同一个运行时上继续跑。
+        //
+        // **`assume_sni_available(true)` 不能去掉：开机自启会跟面板抢跑。**
+        //
+        // 开机时 XDG autostart 和桌面面板是并行拉起来的，谁先谁后没有保证。实测在
+        // niri + DMS 上 seltrans 是 pid 2096、面板（quickshell）是 pid 2191 —— 我们
+        // 先起来，去注册时 `org.kde.StatusNotifierWatcher` 这个名字还没人占，
+        // D-Bus 报 `ServiceUnknown: The name is not activatable`（面板不是 D-Bus
+        // 可激活服务，所以也没法被按需拉起）。默认行为下这是硬错误，spawn 直接返回
+        // Err，于是**面板后来起来了也不会补注册**，整个会话都没有托盘图标；手动启动
+        // 时反而正常，因为那时面板早就在了。这个开关把 ServiceUnknown 降级成软错误，
+        // 转交给 watcher_offline，ksni 内部盯着 NameOwnerChanged 等面板出现再补上。
+        //
+        // 代价：SNI 支持**真的**不存在时（比如纯 X11 无托盘的极简 WM）不再当场报错，
+        // 只会一直等。所以下面 watcher_offline / watcher_online 都写了日志，
+        // 让「等不到」和「等到了」在日志里能分辨。
+        let handle = tauri::async_runtime::block_on(tray.assume_sni_available(true).spawn())
+            .map_err(|e| format!("托盘注册失败：{e}"))?;
         logging::info("托盘图标已注册（ksni / StatusNotifierItem）");
         Ok(handle)
     }
@@ -445,6 +459,29 @@ mod imp {
         /// 中键 = 翻译当前选中的文本
         fn secondary_activate(&mut self, _x: i32, _y: i32) {
             dispatch(&self.app, Action::Translate);
+        }
+
+        /// 面板还没起来 / 掉线了。返回 true = 继续等，别把托盘服务关掉。
+        ///
+        /// 开机自启抢在面板前面时会先走到这里（见 `spawn` 里的说明），面板起来后
+        /// ksni 会自己补注册并回调 `watcher_online`。两条日志成对出现才算真的好了。
+        fn watcher_offline(&self, reason: ksni::OfflineReason) -> bool {
+            match reason {
+                ksni::OfflineReason::No => {
+                    logging::info("托盘面板暂时不在（可能在重启），等它回来");
+                }
+                other => {
+                    logging::warn(&format!(
+                        "托盘还没挂上，等面板出现：{other:?}（一直没有下一条\
+                         「托盘已挂上」就说明这个桌面没有 StatusNotifierWatcher）"
+                    ));
+                }
+            }
+            true
+        }
+
+        fn watcher_online(&self) {
+            logging::info("托盘已挂上面板");
         }
 
         fn menu(&self) -> Vec<MenuItem<Self>> {
