@@ -53,7 +53,14 @@ cd selectionTranslation
 
 从 [Releases](https://github.com/haibara-brownie/selectionTranslation/releases) 下 `.dmg`，拖进「应用程序」。
 
-首次打开会说「无法打开，因为无法验证开发者」——安装包没有签名（见[下面](#mac--windows-上的注意事项)）。右键点图标 →「打开」即可。
+首次打开会被系统拦下来，说法从「无法验证开发者」到「Apple 无法验证是否包含恶意软件」不等——安装包没有签名（见[下面](#mac--windows-上的注意事项)），**不是包坏了**。放行：
+
+1. 双击打开一次，弹窗点「完成」——**别点「移到废纸篓」**
+2. 系统设置 → 隐私与安全性 → 下拉到「安全性」，会出现「已阻止使用 seltrans」→ 点「仍要打开」→ 再确认一次
+
+一条命令也行：`xattr -dr com.apple.quarantine /Applications/seltrans.app`
+
+> **macOS 15 起「右键 →打开」这条路已经没了**，Apple 把它删掉了，必须走系统设置。网上（包括本项目 v0.3.4 之前的说明）还在教右键，那是旧办法。
 
 打开后程序常驻托盘（菜单栏右侧的图标），关掉窗口不会退出。
 
@@ -430,8 +437,9 @@ cargo test --workspace
 **安装包没有签名。** 没有 Apple 开发者账号（$99/年）就没法公证，Windows 也没有代码
 签名证书。所以：
 
-- **macOS**：首次打开会说「无法打开，因为无法验证开发者」。右键点图标 →「打开」，
-  或者 `xattr -dr com.apple.quarantine /Applications/seltrans.app`
+- **macOS**：首次打开被拦。系统设置 → 隐私与安全性 → 「仍要打开」，或者
+  `xattr -dr com.apple.quarantine /Applications/seltrans.app`。
+  **macOS 15 起没有「右键 →打开」了**，见[上面](#macos)
 - **Windows**：SmartScreen 会拦一次，点「更多信息」→「仍要运行」
 
 **取词的平台限制：**

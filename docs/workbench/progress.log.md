@@ -47,3 +47,5 @@
 - [2026-08-27 00:50] 文档 | 发版 Release 说明里写着「Arch Linux 走 AUR 装，别用这里的包」，但 AUR 包根本没发布过，等于把 Arch 用户指到死路。改成指 `packaging/arch` 的 PKGBUILD | —
 - [2026-08-27 01:20] 发布 | **v0.3.4 已正式发布**（非草稿、标为 Latest），三平台七个产物齐。内容是 0.3.3 之后的仓库清理：删 GTK 界面、crate 改名回 seltrans、显式 resolver=3、文档校准。打 tag 前用 workflow_dispatch 手动跑了一遍 CI，确认改名在 macOS / Windows 上也编得过 | AUR PKGBUILD 跟到 0.3.4（sha256 验过），.SRCINFO 重生成
 - [2026-08-27 01:20] 坑 | GitHub 那次故障的余波：**tag 推上去仍然不触发发版 workflow**（普通 push 也丢过两次）。这次靠先前加的 `workflow_dispatch` 在 v0.3.4 上手动补触发解决——比删 tag 再推干净。注意手动触发用的是**所选 ref 上的** workflow 文件，所以这个开关只对加了它之后打的 tag 有效 | —
+- [2026-09-01 10:40] 文档 | **发版说明里的 macOS 放行方法是错的**：一直写「右键 →打开」，但 **macOS 15 (Sequoia) 起 Apple 把这条旁路删了**，未签名应用只能走「系统设置 → 隐私与安全性 → 仍要打开」。在 26.6.2 上装 0.3.4 实测撞到。README / docs/发版.md / release.yml 三处已同步改 | 下次发版的 Release 说明会自动带上新文案
+- [2026-09-01 10:40] 环境 | Mac 侧清理：`cargo clean`(12G) + registry/src(632M) + pnpm store prune(1.27G) + 删 stable 工具链(1.7G，本机已无其他 Rust 项目)，默认工具链设为 1.98.0 | 磁盘 61G→74G
