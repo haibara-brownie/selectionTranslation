@@ -90,6 +90,14 @@ jobs:
           「系统设置 → 隐私与安全性 → 辅助功能」里勾选 seltrans。
           第一次按快捷键时系统会主动弹请求。
 
+          **从 v0.3.4 或更早升上来的：先跑这两条再勾**，否则怎么勾都不生效（旧包的
+          签名缺陷，系统记的身份和运行时的身份对不上）：
+
+          ```sh
+          codesign --force --deep --sign - /Applications/seltrans.app
+          tccutil reset Accessibility xyz.brownie.SelectionTranslation
+          ```
+
           **升级之后要重新勾一次。** 未签名的应用每次构建出来的代码签名摘要都不一样，
           系统据此认定「这不是之前授权过的那个应用」，于是把授权作废 —— 表现是升级后
           按快捷键没反应，看着像程序坏了。这是未签名应用的固有限制，不是程序出了问题。
