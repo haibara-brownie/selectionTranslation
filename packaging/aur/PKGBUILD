@@ -8,7 +8,7 @@
 # 老的 GTK4/libadwaita 版停在 v0.1.0-gtk tag，不再维护。
 
 pkgname=seltrans
-pkgver=0.3.4
+pkgver=0.3.5
 pkgrel=1
 pkgdesc="Wayland / macOS / Windows 下的全局划词翻译，支持多家大模型、可切换翻译风格"
 arch=('x86_64' 'aarch64')
@@ -48,7 +48,7 @@ options=('!lto' '!debug')
 
 _repo=selectionTranslation
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('2230b5bffb3e3c2cdce2523df2be5241f29ab4c253f9f8e10460b24201650a56')
+sha256sums=('f1d9d260fb31b432e377d123ecaabaf016cc14a2ff10c0c77c3ac2f0bf2b2cba')
 
 # 联网只发生在 prepare()，build() 全离线（cargo --frozen / pnpm 已装好 node_modules）。
 # 这是 Arch 的 Rust 打包惯例，pnpm 这边照抄同一套。
