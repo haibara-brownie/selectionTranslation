@@ -9,6 +9,7 @@ resolver = "3"
 [workspace.package]
 version = "0.3.5"
 edition = "2024"
+license-file = "LICENSE"
 
 # 核心 crate 和界面层共用同一批依赖版本，免得两边漂移
 [workspace.dependencies]

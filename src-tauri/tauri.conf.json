@@ -19,6 +19,7 @@
   },
   "bundle": {
     "active": true,
+    "license": "LicenseRef-MITNC-1.0",
     "targets": "all",
     "icon": [
       "icons/32x32.png",

@@ -27,6 +27,8 @@ makepkg --printsrcinfo > .SRCINFO
 
 ## 发版流程
 
+当前配方下载的 `v0.3.5` 源码包仍适用 MIT。首次打包采用 [MITNC-1.0](../../LICENSE) 的新标签时，将 `PKGBUILD` 的许可改为 `license=('LicenseRef-MITNC-1.0')`，再按下方步骤重新生成 `.SRCINFO`。
+
 整体的发版步骤（打 tag、CI 出三平台安装包、GitHub Release）见 [`docs/发版.md`](../../docs/发版.md)。下面只是其中 AUR 这一段。
 
 1. 改版本号，**三处都要**：`Cargo.toml`（workspace.package）、`package.json`、`src-tauri/tauri.conf.json`

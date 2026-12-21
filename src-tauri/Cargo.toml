@@ -2,6 +2,7 @@
 name = "seltrans"
 version.workspace = true
 edition.workspace = true
+license-file.workspace = true
 description = "划词翻译 —— 界面层"
 
 # 不写 [[bin]]：默认就是 src/main.rs、名字取包名，跟 tauri.conf.json 的

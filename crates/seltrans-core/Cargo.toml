@@ -2,6 +2,7 @@
 name = "seltrans-core"
 version.workspace = true
 edition.workspace = true
+license-file.workspace = true
 
 [dependencies]
 # 查系统字体。挑它是因为三平台各走各的原生后端（fontconfig / CoreText / DirectWrite），

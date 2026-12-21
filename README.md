@@ -1,5 +1,7 @@
 # selectionTranslation
 
+[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](LICENSE)
+
 Linux / macOS / Windows 上的全局划词翻译。**选中任意界面里的文字，按一下快捷键，屏幕右上角浮出译文。**
 
 > 起家于 niri / Wayland，现在三个平台都能用。各平台的快捷键和安装方式见下。
@@ -478,4 +480,6 @@ cargo test --workspace
 
 ## 许可
 
-MIT
+本项目的原创内容采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，源码可见。第 2 条不向 Anthropic 及该条定义的其他排除方授予任何使用权。其他用户遵守许可条款即可商用。独立用户为与 Anthropic 无关的目的使用本项目时，可以自行选择工具，但这不会赋予 Anthropic 任何权利。
+
+第三方依赖仍适用各自的许可。历史版本的许可见对应标签下的 `LICENSE`。
