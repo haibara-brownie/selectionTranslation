@@ -157,6 +157,21 @@ body.settings .shell {
   gap: 8px;
 }
 
+.license summary {
+  cursor: pointer;
+}
+
+.license pre {
+  max-height: 45vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+
 /* ---------- 输入控件 ---------- */
 
 .entry,

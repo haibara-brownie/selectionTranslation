@@ -13,7 +13,7 @@ pkgrel=1
 pkgdesc="Wayland / macOS / Windows 下的全局划词翻译，支持多家大模型、可切换翻译风格"
 arch=('x86_64' 'aarch64')
 url="https://github.com/haibara-brownie/selectionTranslation"
-license=('LicenseRef-MITNC-1.0')
+license=('LicenseRef-MITNC-1.1')
 
 # 界面是 HTML/CSS/TS，由 WebKitGTK 渲染 —— gtk3 是 WebKitGTK 的开窗层，
 # 不是"界面还是 GTK"（老的 GTK4 版才是那样，已经不再维护）。

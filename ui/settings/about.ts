@@ -5,8 +5,9 @@
  * 日志在哪、怎么看、缺哪个依赖，都在这里一次讲清楚，省掉一轮来回。
  */
 
+import license from "../../LICENSE?raw";
 import { api, type AboutInfo } from "../lib/api";
-import { actionRow, addRow, button, group, notice, statusRow } from "../lib/dom";
+import { actionRow, addRow, button, group, h, notice, statusRow } from "../lib/dom";
 import type { Ctx } from "../lib/shell";
 
 /** 平台标识给个人话的说法，`std::env::consts::OS` 那几个字母不是给人看的 */
@@ -46,6 +47,15 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
 
   const g = group("selectionTranslation");
   addRow(g, actionRow("版本", info.version));
+  addRow(
+    g,
+    h("div", { class: "row row-block" },
+      h("details", { class: "license" },
+        h("summary", {}, `许可 · ${license.split("\n", 1)[0]}`),
+        h("pre", {}, license),
+      ),
+    ),
+  );
   addRow(g, actionRow("运行平台", OS_LABEL[info.os] ?? info.os));
   addRow(
     g,

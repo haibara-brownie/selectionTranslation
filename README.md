@@ -1,6 +1,6 @@
 # selectionTranslation
 
-[![License: MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-blue)](LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-blue)](LICENSE)
 
 Linux / macOS / Windows 上的全局划词翻译。**选中任意界面里的文字，按一下快捷键，屏幕右上角浮出译文。**
 
@@ -480,6 +480,8 @@ cargo test --workspace
 
 ## 许可
 
-本项目的原创内容采用 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE)，源码可见。第 2 条不向 Anthropic 及该条定义的其他排除方授予任何使用权。其他用户遵守许可条款即可商用。独立用户为与 Anthropic 无关的目的使用本项目时，可以自行选择工具，但这不会赋予 Anthropic 任何权利。
+本项目的原创内容采用 [MIT + No Capture License（MITNC-1.1）](LICENSE)，源码可见。我们希望 AI 企业服务公众，支持开放研究，让更多人受益于技术进步。
+
+许可第 2 条针对利用公开的第三方作品训练模型、又对合法研究或前沿模型访问施加不对等限制的行为。非排除方遵守许可条款即可商用。
 
 第三方依赖仍适用各自的许可。历史版本的许可见对应标签下的 `LICENSE`。
