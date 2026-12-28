@@ -1,3 +1,4 @@
+import { icons, applyTheme } from "./lib/icons";
 /**
  * 翻译弹窗。
  *
@@ -59,6 +60,9 @@ const el = <T extends HTMLElement>(id: string): T => {
 };
 
 const ui = {
+  language: el<HTMLSelectElement>("language"),
+  pin: el<HTMLButtonElement>("pin"),
+  notice: el<HTMLDivElement>("notice"),
   source: el<HTMLTextAreaElement>("source"),
   output: el<HTMLDivElement>("output"),
   srcCount: el<HTMLSpanElement>("src-count"),
@@ -76,16 +80,39 @@ const ui = {
 let state: UiState | null = null;
 /** 当前这轮翻译的序号。切提示词导致重译时，旧的那轮回来的分片要丢掉。 */
 let run = 0;
+let draft = true;
+let languages: [string, string][] = [];
+let statusTimer = 0;
+function notice(title = "", body = "") {
+  ui.notice.hidden = !title;
+  ui.notice.querySelector("strong")!.textContent = title;
+  ui.notice.querySelector("p")!.textContent = body;
+  ui.output.hidden = !!title;
+}
+function invalidate() {
+  ++run;
+  draft = true;
+  setBusy(false);
+  ui.copy.disabled = true;
+  ui.copy.classList.remove("copied");
+  ui.output.replaceChildren();
+  ui.output.classList.remove("error", "result-in");
+  notice();
+  setStatus("");
+}
 
 const win = getCurrentWindow();
 
 function setStatus(text: string, isError = false) {
+  clearTimeout(statusTimer);
   ui.status.textContent = text;
+  if (text) statusTimer = window.setTimeout(() => { ui.status.textContent = ""; }, isError ? 4600 : 1700);
   ui.status.classList.toggle("error", isError);
 }
 
 function setBusy(busy: boolean) {
   ui.spinner.hidden = !busy;
+  ui.output.setAttribute("aria-busy", String(busy));
   ui.output.classList.toggle("streaming", busy);
   // 收尾时把"已经在写"的标记摘掉，下一轮重新由第一个分片打上
   if (!busy) ui.output.classList.remove("typing");
@@ -94,32 +121,33 @@ function setBusy(busy: boolean) {
 /** 弹窗外壳。进场/退场动画都做在它身上（mac 上窗口不透明，动不了窗口本身）。 */
 const shell = document.querySelector<HTMLElement>(".shell")!;
 
-/** 退场动画的时长，和 style.css 里 shell-out 对齐 */
-const LEAVE_MS = 110;
-let leaving = false;
+// A reuse event can arrive before IPC finishes refreshing the model list.
+// Cancel the old exit synchronously, not after that await.
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+let closeTimer: number | undefined;
 
-/**
- * 重播进场动画。
- *
- * 常驻模式下窗口是复用的，第二次按快捷键不会重建 webview —— 不显式重播的话，
- * 只有第一次弹出来有进场，之后都是硬出。先摘掉类再强制重排才能重播，
- * 同一帧内摘了又加浏览器会当成没变过。
- */
 function playEnter() {
+  clearTimeout(closeTimer);
+  closeTimer = undefined;
   document.documentElement.classList.remove("leaving");
-  leaving = false;
   shell.classList.remove("enter");
   void shell.offsetWidth;
   shell.classList.add("enter");
 }
 
-/** 先把退场动画放完再真的关窗，否则用户根本看不见它 */
-async function dismiss() {
-  if (leaving) return;
-  leaving = true;
+function dismiss() {
+  if (closeTimer !== undefined) return;
+  ++run;
+  draft = true;
   document.documentElement.classList.add("leaving");
-  await new Promise((r) => setTimeout(r, LEAVE_MS));
-  await win.close();
+  const finish = () => {
+    invalidate();
+    ui.source.value = "";
+    updateCount();
+    void win.close();
+  };
+  if (reduced.matches) { closeTimer = 0; finish(); }
+  else closeTimer = window.setTimeout(finish, 95);
 }
 
 /** 等首个 token 的那几百毫秒里的占位 */
@@ -136,22 +164,6 @@ function showSkeleton() {
 
 function clearSkeleton() {
   ui.output.querySelector(".skeleton")?.remove();
-}
-
-/**
- * 把当前译文拓一份浮在卡片里淡出。
- *
- * 换风格/换供应商会立刻用新设置重译同一段文字，输出区必须当场腾空去接新分片，
- * 旧译文没法留在原地慢慢淡。拓一份浮层就没有这个矛盾，也不会和新分片抢位置。
- */
-function crossFadeOut() {
-  const old = ui.output.textContent ?? "";
-  if (old.trim() === "") return;
-  const ghost = document.createElement("div");
-  ghost.className = "output-ghost";
-  ghost.textContent = old;
-  ui.output.parentElement?.append(ghost);
-  ghost.addEventListener("animationend", () => ghost.remove());
 }
 
 function updateCount() {
@@ -199,23 +211,23 @@ async function startOnboarding(s: UiState) {
 
 function renderState(s: UiState) {
   state = s;
-  ui.theme.textContent = s.css;
+  applyTheme(ui.theme, s.css);
+  const options = [...languages];
+  if (!options.some(([v]) => v === s.targetLang)) options.unshift([s.targetLang, s.targetLang]);
+  ui.language.replaceChildren(...options.map(([v, label]) => new Option(label, v, false, v === s.targetLang)));
 
   ui.prompt.replaceChildren(
     ...s.prompts.map((p) => {
       const o = document.createElement("option");
       o.value = p.id;
-      o.textContent = p.icon ? `${p.icon} ${p.name}` : p.name;
+      o.textContent = p.name;
       o.selected = p.id === s.activePrompt;
       return o;
     }),
   );
 
-  const provider = s.providers.find((p) => p.id === s.activeProvider) ?? s.providers[0];
-  // 当前模型未必在缓存的列表里（用户手填过），补进去才不会显示成别的
-  const models = provider
-    ? [...new Set([provider.model, ...provider.models].filter(Boolean))]
-    : [];
+  const provider = s.providers.find((p) => p.id === s.activeProvider);
+  const models = provider?.models ?? [];
   ui.model.replaceChildren(
     ...models.map((m) => {
       const o = document.createElement("option");
@@ -225,9 +237,10 @@ function renderState(s: UiState) {
       return o;
     }),
   );
+  if (!provider?.model || !models.includes(provider.model)) ui.model.selectedIndex = -1;
   ui.model.disabled = models.length === 0;
 
-  setStatus(provider ? `${provider.name} · ${s.targetLang}` : "还没有配置模型供应商");
+  ui.model.title = providerLabel();
 }
 
 async function translate() {
@@ -241,37 +254,46 @@ async function translate() {
     return;
   }
 
+  if (!ui.model.value) {
+    notice("没有可用模型", "请在供应商中勾选模型并指定默认项，再点击翻译。");
+    return;
+  }
+  draft = false;
+  notice();
+  setStatus("");
+  ui.copy.disabled = true;
+  ui.copy.classList.remove("copied");
   const mine = ++run;
-  crossFadeOut(); // 旧译文拓一份淡出，输出区当场腾空
-  ui.output.classList.remove("error");
+  ui.output.classList.remove("error", "result-in");
   showSkeleton();
   setBusy(true);
-  setStatus("翻译中…");
+  ui.output.scrollTop = 0;
 
   const channel = new Channel<UiEvent>();
+  let stream: Text | undefined;
   channel.onmessage = (ev) => {
     if (mine !== run) return; // 已经被更新的一轮取代了
 
     switch (ev.kind) {
       case "delta": {
-        clearSkeleton();
-        // 有字了才让光标出来，免得和骨架屏叠着
-        ui.output.classList.add("typing");
-        // 每个分片单独包一层，才能逐段渐现；textContent 读出来仍是完整译文，
-        // 复制那条路不受影响
-        const chunk = document.createElement("span");
-        chunk.className = "chunk";
-        chunk.textContent = ev.text;
-        ui.output.append(chunk);
+        if (!ev.text) break;
+        if (!stream) {
+          clearSkeleton();
+          stream = document.createTextNode("");
+          ui.output.append(stream);
+          ui.output.classList.add("typing", "result-in");
+        }
+        stream.appendData(ev.text);
         // 只在已经贴着底部时才跟着滚，否则会打断用户往回看
-        if (isNearBottom(ui.output)) ui.output.scrollTop = ui.output.scrollHeight;
+        if (ui.output.scrollTop > 0 && isNearBottom(ui.output)) ui.output.scrollTop = ui.output.scrollHeight;
         break;
       }
       case "done":
         // 一个分片都没来过（空响应）时骨架屏还挂着，收尾时兜一下
         clearSkeleton();
         setBusy(false);
-        setStatus(providerLabel());
+        ui.copy.disabled = !ui.output.textContent;
+        if (ui.copy.disabled) notice("没有收到译文", "请检查模型设置，或点击翻译重试。");
         break;
       case "error":
         setBusy(false);
@@ -283,7 +305,7 @@ async function translate() {
   };
 
   try {
-    await invoke("translate", { text, promptId: ui.prompt.value, onEvent: channel });
+    await invoke("translate", { text, providerId: state.activeProvider, model: ui.model.value, promptId: ui.prompt.value, targetLang: ui.language.value, onEvent: channel });
   } catch (e) {
     if (mine !== run) return;
     setBusy(false);
@@ -295,7 +317,7 @@ async function translate() {
 
 function providerLabel(): string {
   if (!state) return "";
-  const p = state.providers.find((x) => x.id === state!.activeProvider) ?? state.providers[0];
+  const p = state.providers.find((x) => x.id === state!.activeProvider);
   return p ? `${p.name} · ${p.model}` : "";
 }
 
@@ -305,13 +327,35 @@ function isNearBottom(node: HTMLElement): boolean {
 
 async function copyOutput() {
   const text = ui.output.textContent ?? "";
-  if (!text) return;
-  await writeText(text);
-  setStatus("译文已复制");
+  if (!text || ui.copy.disabled) return;
+  const mine = run;
+  try {
+    await writeText(text);
+    if (mine !== run) return;
+    ui.copy.classList.remove("copied");
+    void ui.copy.offsetWidth;
+    ui.copy.classList.add("copied");
+    setStatus("译文已复制");
+  } catch { setStatus("复制失败，请手动选择译文复制", true); }
 }
 
 function wire() {
-  ui.source.addEventListener("input", updateCount);
+  icons();
+  ui.source.addEventListener("input", () => {
+    invalidate();
+    updateCount();
+  });
+  ui.pin.addEventListener("click", async () => {
+    const next = ui.pin.getAttribute("aria-pressed") !== "true";
+    try {
+      await win.setAlwaysOnTop(next);
+      ui.pin.setAttribute("aria-pressed", String(next));
+      ui.pin.title = next ? "取消置顶" : "窗口置顶";
+    } catch { setStatus("当前系统无法更改置顶状态", true); }
+  });
+  ui.language.addEventListener("change", () => {
+    if (!draft) void translate();
+  });
 
   ui.retranslate.addEventListener("click", translate);
   ui.copy.addEventListener("click", copyOutput);
@@ -325,34 +369,43 @@ function wire() {
   });
 
   ui.prompt.addEventListener("change", async () => {
-    await invoke("set_active_prompt", { id: ui.prompt.value });
-    if (ui.source.value.trim()) translate();
+    const mine = run;
+    try {
+      await invoke("set_active_prompt", { id: ui.prompt.value });
+      if (mine === run && !draft) void translate();
+    } catch (e) { setStatus(String(e), true); }
   });
 
   ui.model.addEventListener("change", async () => {
     if (!state) return;
-    const providerId = state.activeProvider || state.providers[0]?.id;
+    const providerId = state.activeProvider;
     if (!providerId) return;
-    await invoke("set_active_model", { providerId, model: ui.model.value });
+    const mine = run;
+    try {
+      await invoke("set_active_model", { providerId, model: ui.model.value });
+    } catch (e) { setStatus(String(e), true); return; }
+    if (mine !== run) return;
     const p = state.providers.find((x) => x.id === providerId);
     if (p) p.model = ui.model.value;
-    setStatus(providerLabel());
+    ui.model.title = providerLabel();
+    if (!draft) void translate();
   });
 
   document.addEventListener("keydown", (e) => {
+    if (e.isComposing || e.defaultPrevented) return;
     if (e.key === "Escape") {
       // 引导气泡自己带「跳过」，不劫持 Esc —— 引导是浮层不是模态，
       // 底下的功能照常能用，Esc 就该照常关窗
       dismiss();
       return;
     }
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+    if ((e.key === "Enter" && (e.ctrlKey || e.metaKey)) || e.key === "F5") {
       e.preventDefault();
       translate();
       return;
     }
     // Ctrl+C：有选区时让浏览器自己复制，没选区才复制整段译文
-    if (e.key === "c" && (e.ctrlKey || e.metaKey) && !window.getSelection()?.toString()) {
+    if (e.key.toLowerCase() === "c" && (e.ctrlKey || e.metaKey) && !window.getSelection()?.toString() && !(e.target === ui.source && ui.source.selectionStart !== ui.source.selectionEnd)) {
       e.preventDefault();
       copyOutput();
     }
@@ -361,61 +414,78 @@ function wire() {
 
 /** 走一轮：把请求里的文本放进原文框，能翻就翻 */
 async function apply(req: TranslateRequest) {
-  if (req.inputMode) {
-    ui.source.value = "";
-    ui.output.replaceChildren();
-    updateCount();
-    ui.source.focus();
-    return;
-  }
-
-  if (req.error !== null) {
-    // 取词失败不是死路：把原因说清楚，让用户直接在输入框里敲
-    setStatus(req.error, true);
-    ui.source.focus();
-    updateCount();
-    return;
-  }
-
+  invalidate();
   ui.source.value = req.text ?? "";
   updateCount();
-  await translate();
+  ui.source.scrollTop = 0;
+  if (req.inputMode) ui.source.focus();
+  if (!state?.configured) {
+    notice(req.error || "尚未连接模型", "打开设置 → 供应商，添加或启用供应商后再翻译。");
+    return;
+  }
+  if (req.error !== null) {
+    notice(req.error, "可以粘贴到原文框，核对后再点击翻译。");
+    return;
+  }
+  if (!req.inputMode && req.text) await translate();
 }
 
 async function boot() {
   wire();
-  // 顶栏的「翻译风格」和底栏的「模型」换成自绘下拉：原生弹层由系统画，
+  // 语言、翻译风格与模型共用自绘下拉。
   // mac 上是个 NSMenu，跟窗口里的深色卡片完全两套东西（见 lib/dropdown.ts）
   enhanceAll();
 
   const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const [s, launch] = await Promise.all([
+  const [s, launch, langs] = await Promise.all([
     invoke<UiState>("load_state", { systemDark }),
     invoke<TranslateRequest>("launch_args"),
+    invoke<[string, string][]>("target_langs"),
   ]);
+  languages = langs;
   renderState(s);
 
   // 系统明暗变了要跟着换（主题设成"跟随系统"时才有效果，Rust 侧会判断）
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", async (e) => {
     const next = await invoke<UiState>("load_state", { systemDark: e.matches });
-    ui.theme.textContent = next.css;
+    applyTheme(ui.theme, next.css);
   });
 
   // 常驻模式下窗口是复用的：第二次按快捷键不会重建 webview（那要几百毫秒，
   // 划词翻译最忌讳这个），Rust 取完词直接发事件过来换一批内容。
+  await listen("seltrans://providers", async () => {
+    const next = await invoke<UiState>("load_state", { systemDark: dark() });
+    const changed = state?.activeProvider !== next.activeProvider ||
+      ui.model.value !== next.providers.find(p => p.id === next.activeProvider)?.model;
+    renderState(next);
+    if (changed) {
+      invalidate();
+      notice(ui.model.value ? "模型已更改" : "没有可用模型",
+        ui.model.value ? "核对原文和当前模型后，点击翻译。" : "打开设置，在供应商中选择可见模型。");
+    }
+  });
+
   await listen<TranslateRequest>("seltrans://translate", async (ev) => {
+    invalidate();
+    ui.source.value = "";
+    updateCount();
+    playEnter();
+    const mine = run;
     // 配置可能在设置页里改过了，顺手刷一遍供应商/提示词/配色
     try {
-      renderState(await invoke<UiState>("load_state", { systemDark: dark() }));
+      const next = await invoke<UiState>("load_state", { systemDark: dark() });
+      if (mine !== run) return;
+      renderState(next);
     } catch {
       // 刷不动就用旧的接着跑，别把这一轮翻译卡死
     }
-    playEnter();
+    if (mine !== run) return;
     await apply(ev.payload);
     // 用户可能刚在设置窗口里把引导推进了几步，回到弹窗要接上
     await syncTour();
   });
 
+  if (run !== 0) return;
   playEnter();
   await apply(launch);
 

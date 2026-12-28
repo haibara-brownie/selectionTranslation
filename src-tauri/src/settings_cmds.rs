@@ -43,6 +43,9 @@ pub struct UiProvider {
     pub api_key: String,
     pub model: String,
     pub models: Vec<String>,
+    pub visible_models: Option<Vec<String>>,
+    #[serde(default)]
+    pub manual_models: Vec<String>,
     pub extra_body: String,
 }
 
@@ -66,6 +69,8 @@ impl From<&Provider> for UiProvider {
             api_key: p.api_key.clone(),
             model: p.model.clone(),
             models: p.models.clone(),
+            visible_models: p.visible_models.clone(),
+            manual_models: p.manual_models.clone(),
             extra_body: p.extra_body.clone(),
         }
     }
@@ -82,6 +87,8 @@ impl From<UiProvider> for Provider {
             api_key: p.api_key,
             model: p.model,
             models: p.models,
+            visible_models: p.visible_models,
+            manual_models: p.manual_models,
             extra_body: p.extra_body,
         }
     }
@@ -110,9 +117,13 @@ impl From<UiPrompt> for Prompt {
 }
 
 #[tauri::command]
-pub fn load_config() -> UiConfig {
+pub fn load_config(window: tauri::WebviewWindow) -> Result<UiConfig, String> {
+    // Only the settings editor receives API keys. Popup gets the redacted UiState.
+    if window.label() != crate::windows::SETTINGS {
+        return Err("完整配置仅限设置窗口读取".into());
+    }
     let c = Config::load();
-    UiConfig {
+    Ok(UiConfig {
         providers: c.providers.iter().map(UiProvider::from).collect(),
         active_provider: c.active_provider.clone(),
         prompts: c.prompts.iter().map(UiPrompt::from).collect(),
@@ -125,14 +136,24 @@ pub fn load_config() -> UiConfig {
         font_fallback: c.font_fallback.clone(),
         popup_width: c.popup_width,
         popup_height: c.popup_height,
-    }
+    })
 }
 
 #[tauri::command]
-pub fn save_config(config: UiConfig) -> Result<(), String> {
+pub fn save_config(window: tauri::WebviewWindow, config: UiConfig) -> Result<(), String> {
+    if window.label() != crate::windows::SETTINGS {
+        return Err("完整配置仅限设置窗口写入".into());
+    }
     // 先读一遍再覆盖，保住界面上没有的字段（比如将来加的、或旧版本留下的）
     let mut c = Config::load();
     c.providers = config.providers.into_iter().map(Provider::from).collect();
+    let mut ids = std::collections::HashSet::new();
+    if c.providers
+        .iter()
+        .any(|p| p.id.is_empty() || !ids.insert(&p.id))
+    {
+        return Err("供应商标识为空或重复，未保存".into());
+    }
     c.active_provider = config.active_provider;
     c.prompts = config.prompts.into_iter().map(Prompt::from).collect();
     c.active_prompt = config.active_prompt;
@@ -149,6 +170,8 @@ pub fn save_config(config: UiConfig) -> Result<(), String> {
     // 托盘菜单里列着供应商和提示词，还带当前项的勾选 —— 不刷新的话，
     // 用户在设置页里改完，托盘上还是旧的，点一下就切回去了
     crate::tray::refresh_now();
+    use tauri::Emitter;
+    let _ = window.emit_to(crate::windows::POPUP, "seltrans://providers", ());
     Ok(())
 }
 

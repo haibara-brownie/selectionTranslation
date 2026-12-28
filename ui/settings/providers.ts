@@ -9,6 +9,7 @@
  * 2. **API key 只出现在 password 输入框里**。状态栏、日志、错误提示一概不带它。
  */
 
+import { draftOf, visible, inventory, normalize, toggle, refreshed, addManual } from "./models";
 import { api, newId, type Provider, type ProviderPreset } from "../lib/api";
 import {
   actionRow,
@@ -55,15 +56,15 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
   }
 
   const g = group(
-    "模型供应商",
-    "标着「使用中」的那个才会被真正调用。模型列表不写死在程序里，进编辑框点「拉取模型」实时从服务端获取。",
+    "连接管理",
+    "翻译请求只发给使用中的供应商。编辑时可拉取可用模型。",
   );
 
   addRow(
     g,
     actionRow(
       "添加供应商",
-      "先挑一家预设，接口类型和 base_url 会自动填好，通常你只需要补一个 API key",
+      "从预设开始，或配置自定义接口。",
       tourAnchor(button("添加", () => void addProvider(ctx, presets), "accent"), "tour-add-provider"),
     ),
   );
@@ -72,6 +73,9 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
   // 配置里 activeProvider 可能是空串（首次运行）；此时按 GTK 版的规矩认第一个
   const active = ctx.config.activeProvider !== "" ? ctx.config.activeProvider : (providers[0]?.id ?? "");
 
+  if (providers.length && !providers.some(p => p.id === active)) {
+    addRow(g, actionRow("尚未启用供应商", "请明确选择下一家供应商。翻译已暂停。"));
+  }
   if (providers.length === 0) {
     addRow(
       g,
@@ -98,7 +102,16 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
         }),
       );
     }
-    tail.push(button("编辑", () => void editProvider(ctx, copyOf(p), false, presets)));
+    const draft = draftOf(p);
+    const manage = button(`模型 ${visible(draft).length}/${inventory(draft).length}`, async () => {
+      const next = await pickModels(p);
+      if (!next) return;
+      Object.assign(p, next);
+      ctx.save();
+      ctx.rerender();
+    });
+    manage.classList.add("manage-models");
+    tail.push(manage, button("编辑", () => void editProvider(ctx, draftOf(p), false, presets)));
     tail.push(button("删除", () => void removeProvider(ctx, p.id, p.name), "danger"));
 
     const row = actionRow(p.name !== "" ? p.name : "未命名供应商", describe(p), ...tail);
@@ -111,7 +124,7 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
 
 /** 列表行的副标题：模型 · key 有没有填 · base_url 的主机名 */
 function describe(p: Provider): string {
-  const model = p.model.trim() !== "" ? p.model : "未选模型";
+  const model = draftOf(p).model || "无可用模型";
   const key = p.apiKey.trim() !== "" ? "key 已填" : "未填 key";
   return `${model} · ${key} · ${hostOf(p.baseUrl)}`;
 }
@@ -123,11 +136,6 @@ function hostOf(baseUrl: string): string {
     // 用户可能还没填完 / 填了个不合法的地址，原样显示比抛错强
     return baseUrl !== "" ? baseUrl : "未填 base_url";
   }
-}
-
-/** 编辑时改的必须是副本，取消了不能污染 ctx.config */
-function copyOf(p: Provider): Provider {
-  return { ...p, models: [...p.models] };
 }
 
 async function removeProvider(ctx: Ctx, id: string, name: string): Promise<void> {
@@ -162,6 +170,8 @@ async function addProvider(ctx: Ctx, presets: ProviderPreset[]): Promise<void> {
       apiKey: "",
       model: "",
       models: [],
+      visibleModels: null,
+      manualModels: [],
       extraBody: "",
     },
     true,
@@ -230,7 +240,7 @@ async function editProvider(
   };
 
   // dom.ts 的 entryRow 只返回整行，拿不到里面的 input；拉取模型要往回写值，只能捞一下
-  let modelInput: HTMLInputElement | null = null;
+
 
   const saved = await modal<boolean>(
     isNew ? "添加供应商" : "编辑供应商",
@@ -275,10 +285,19 @@ async function editProvider(
         ),
       );
 
-      const modelRow = entryRow("模型", draft.model, (v) => { draft.model = v.trim(); }, {
-        placeholder: "不确定就点下面的「拉取模型」",
+      const modelInfo = h("div", {class:"model-info"});
+      const summary = () => {
+        modelInfo.textContent = (draft.model || "无可用模型") + " · " +
+          (draft.visibleModels === null ? "全部可见" : `已选 ${visible(draft).length} / ${inventory(draft).length}`);
+      };
+      const manage = button("管理模型", async () => {
+        const next = await pickModels(draft);
+        if (next) { Object.assign(draft, next); summary(); }
       });
-      modelInput = modelRow.querySelector<HTMLInputElement>("input");
+      manage.classList.add("manage-models");
+      const modelRow = actionRow("默认模型", undefined, manage);
+      modelRow.querySelector(".row-text")!.append(modelInfo);
+      summary();
       addRow(g, modelRow);
 
       const fetchBtn = tourAnchor(button("拉取模型", () => void doFetch()), "tour-fetch-models");
@@ -311,12 +330,14 @@ async function editProvider(
       /** 两个网络按钮期间一起禁用：并发点两下既浪费额度，回来的顺序也没法保证 */
       async function busy(btn: HTMLButtonElement, label: string, run: () => Promise<void>) {
         const original = btn.textContent ?? "";
+        manage.disabled = true;
         fetchBtn.disabled = true;
         testBtn.disabled = true;
         btn.textContent = label;
         try {
           await run();
         } finally {
+          manage.disabled = false;
           fetchBtn.disabled = false;
           testBtn.disabled = false;
           btn.textContent = original;
@@ -337,19 +358,20 @@ async function editProvider(
             say("服务端返回了空的模型列表，可能这个 key 还没开通任何模型。", "warn");
             return;
           }
-          draft.models = models; // 顺手缓存，保存后下次不用再拉
-          const picked = await pickModel(models, draft.model);
-          if (picked === null) {
-            say(`已拉到 ${models.length} 个模型，这次没有选。`, "info");
-            return;
-          }
-          draft.model = picked;
-          if (modelInput) modelInput.value = picked;
-          say(`已选择模型：${picked}`, "info");
+          if (!body.isConnected) return;
+          const next = await pickModels(refreshed(draft, models));
+          if (!next) return;
+          Object.assign(draft, next);
+          summary();
+          say(`已更新清单，${visible(draft).length} 个模型可见。保存供应商后生效。`, "info");
         });
       }
 
       async function doTest() {
+        if (!draft.model || !visible(draft).includes(draft.model)) {
+          say("请先选择可见的默认模型。", "warn");
+          return;
+        }
         await busy(testBtn, "请求中…", async () => {
           say("正在请求，等一下…", "info");
           try {
@@ -404,57 +426,68 @@ async function editProvider(
   if (ctx.config.activeProvider === "") ctx.config.activeProvider = draft.id;
 
   ctx.save();
-  ctx.status(`已保存「${draft.name}」`);
+
   ctx.rerender();
 }
 
 // ---------------------------------------------------------------- 模型选择框
 
-/**
- * 带搜索的模型选择框。聚合平台一次能返回几百上千个模型，没有搜索根本没法用。
- *
- * 搜索是**子串匹配**：搜 `flash` 要能命中 `glm-4.7-flash`、搜 `haiku` 要能命中
- * `anthropic/claude-haiku-4-5`，前缀匹配在带厂商前缀的模型名上完全没用。
- */
-function pickModel(models: string[], current: string): Promise<string | null> {
-  // 这是套在编辑对话框之上的第二层模态。嵌套时 Esc 只关最上层那个 ——
-  // 由 shell.ts 的模态栈保证，这里不用自己处理。
-  return modal<string>("选择模型", (body, done) => {
-    const search = h("input", {
-      class: "entry",
-      type: "text",
-      placeholder: "搜索模型…",
-      spellcheck: "false",
-      autocomplete: "off",
-    });
-
-    const g = group("选择模型", `服务端返回了 ${models.length} 个。点一项即选中，按 Esc 放弃。`);
-    addRow(g, actionRow("搜索", "子串匹配，输 flash 能搜到 glm-4.7-flash", search));
-    body.append(g);
-
-    const list = h("div", { class: "rows" });
-    body.append(list);
-
-    const draw = (needle: string) => {
-      const q = needle.trim().toLowerCase();
-      const hits = q === "" ? models : models.filter((m) => m.toLowerCase().includes(q));
-      list.replaceChildren(
-        ...hits.slice(0, MAX_ITEMS).map((m) => {
-          const item = h("div", { class: "combo-item" }, m);
-          if (m === current) item.classList.add("current");
-          item.addEventListener("click", () => done(m));
-          return item;
-        }),
-      );
-      if (hits.length === 0) {
-        list.append(h("div", { class: "combo-empty" }, "没有匹配的模型"));
-      } else if (hits.length > MAX_ITEMS) {
-        list.append(
-          h("div", { class: "combo-empty" }, `还有 ${hits.length - MAX_ITEMS} 项，再输几个字缩小范围`),
-        );
-      }
+/** The editor always owns a deep draft, including when opened inside the connection form. */
+async function pickModels(provider: Provider): Promise<Provider | null> {
+  const d = draftOf(provider);
+  return modal<Provider>(`显示模型 · ${d.name || "新供应商"}`, (body) => {
+    const summary = h("div", {class:"model-summary", role:"status"});
+    const search = h("input", {class:"entry", type:"search", "aria-label":"搜索模型", placeholder:"搜索模型 ID", spellcheck:"false"});
+    const list = h("div", {class:"model-list"});
+    const custom = h("input", {class:"entry", "aria-label":"手填模型 ID", placeholder:"手填模型 ID", spellcheck:"false"});
+    const add = () => {
+      if (!custom.value.trim()) return;
+      addManual(d,custom.value);
+      custom.value = "";
+      search.value = "";
+      draw();
     };
-    draw("");
-    search.addEventListener("input", () => draw(search.value));
-  });
+    custom.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); add(); }
+    });
+    const set = (ids: string[] | null) => { d.visibleModels=ids; normalize(d); draw(); };
+    const tools = h("div",{class:"model-tools"},search,
+      button("全选当前",()=>set(inventory(d))), button("清空",()=>set([])),
+      button("恢复全部",()=>set(null)));
+    const hint = h("p",{class:"group-sub"},"全选当前只包含现有模型。恢复全部后，新增模型也会显示。取消勾选不会删除模型。");
+    const draw = (changedId?: string) => {
+      const ids = inventory(d);
+      const available = new Set(visible(d));
+      const q = search.value.trim().toLowerCase();
+      const matches = ids.filter(id => id.toLowerCase().includes(q));
+      const count = d.visibleModels === null ? "全部可见" : "自定义清单";
+      const missing = d.visibleModels ? d.visibleModels.length - available.size : 0;
+      summary.replaceChildren(h("b",{},count),h("span",{},`已选 ${available.size} / ${ids.length}${missing > 0 ? " · 暂缺 "+missing : ""}`),
+        h("span",{class:"model-active"},d.model ? "默认 · "+d.model : "无可用模型，翻译将停用"));
+      const scroll = list.scrollTop;
+      list.replaceChildren();
+      for(const id of matches.slice(0,MAX_ITEMS)) {
+        const box = h("input",{type:"checkbox","aria-label":id});
+        box.checked = available.has(id);
+        box.addEventListener("change",()=>{
+          toggle(d,id,box.checked);
+          draw(id);
+          Array.from(list.querySelectorAll("input")).find(n=>n.getAttribute("aria-label")===id)?.focus({preventScroll:true});
+        });
+        const row = h("div",{class:"model-line"},h("label",{},box,h("span",{title:id},id)));
+        if (changedId === id) row.classList.add("choice-changed");
+        if (d.manualModels.includes(id)) row.append(h("small",{},"手填"));
+        if (id===d.model) row.append(h("span",{class:"badge"},"默认"));
+        else if (box.checked) row.append(button("设为默认",()=>{d.model=id;draw(id);}));
+        else row.append(h("small",{},"隐藏"));
+        list.append(row);
+      }
+      if (!matches.length) list.append(h("div",{class:"empty"},ids.length?"没有匹配的模型":"请先手填模型，或在编辑页拉取模型。"));
+      if (matches.length>MAX_ITEMS) list.append(h("div",{class:"empty"},"仅显示前 300 项，请搜索缩小范围。"));
+      list.scrollTop=scroll;
+    };
+    search.addEventListener("input",()=>{list.scrollTop=0;draw();});
+    body.append(summary,tools,hint,list,h("div",{class:"model-tools"},custom,button("添加并设为默认",add)));
+    draw();
+  }, {okLabel:"保存清单",onOk:()=>d});
 }

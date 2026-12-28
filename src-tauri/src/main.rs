@@ -9,6 +9,8 @@
 mod cmds;
 mod headless;
 mod hotkey;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod icon_render;
 mod settings_cmds;
 mod state;
 mod tray;
@@ -32,8 +34,15 @@ use windows::TranslateRequest;
 pub struct Launch(pub std::sync::Mutex<TranslateRequest>);
 
 #[tauri::command]
-fn launch_args(state: tauri::State<'_, Launch>) -> TranslateRequest {
-    state.0.lock().map(|g| g.clone()).unwrap_or_default()
+fn launch_args(window: tauri::WebviewWindow, state: tauri::State<'_, Launch>) -> TranslateRequest {
+    if window.label() != windows::POPUP {
+        return TranslateRequest::default();
+    }
+    state
+        .0
+        .lock()
+        .map(|mut g| std::mem::take(&mut *g))
+        .unwrap_or_default()
 }
 
 /// 打开设置窗口。弹窗里的齿轮按钮和新手引导走这个（托盘菜单在 tray.rs 里自己分发）。
@@ -227,6 +236,9 @@ fn main() {
         // 合成器 spawn 一个新进程，它把意图递给常驻实例然后自己退出。
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             let (cmd, req, page) = parse(&argv);
+            if matches!(cmd.as_str(), "tray" | "daemon") {
+                return;
+            }
             logging::info(&format!("常驻实例收到第二次启动：{cmd}"));
             windows::dispatch(app, &cmd, req, page.as_deref());
         }))

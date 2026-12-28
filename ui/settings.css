@@ -1,72 +1,20 @@
-/* 设置页样式。
- *
- * 只用 style.css 已经定义好的变量（--ctp-* 由 Rust 注入），这里不出现任何写死的色值。
- * 控件词汇见 lib/dom.ts，命名跟 libadwaita 对齐（group / row / comboRow …）。
- */
-
-body.settings {
-  /* 设置页是正经窗口，不像弹窗那样要透明圆角 */
-  background: var(--ctp-base);
-}
-
 body.settings .shell {
-  border: none;
-  border-radius: 0;
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-rows: 66px minmax(0, 1fr);
 }
-
-/* ---------- 顶部标签页 ---------- */
-
-.tabs {
-  display: flex;
-  gap: 2px;
-}
-
-.tab {
-  padding: 6px 16px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ctp-subtext0);
-  font-family: inherit;
-  font-size: inherit;
-  cursor: pointer;
-  transition: background-color 130ms ease, color 130ms ease;
-}
-
-.tab:hover {
-  background: var(--ctp-surface0);
-  color: var(--ctp-text);
-}
-
-.tab.current {
-  background: color-mix(in srgb, var(--ctp-blue) 18%, transparent);
-  color: var(--ctp-blue);
-  font-weight: 600;
-}
-
-/* ---------- 页面容器 ---------- */
-
-.pane {
-  flex: 1;
-  min-height: 0;
-  padding: 4px 20px 16px;
-  overflow-y: auto;
-}
-
-/* 切页动画：只做很轻的淡入 + 上移，别喧宾夺主 */
-.pane > * {
-  animation: pane-in 180ms ease both;
-}
-
-@keyframes pane-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-
-/* ---------- 分组 ---------- */
-
+.settings aside { grid-row: 1 / -1; background: var(--wash); border-right: 1px solid var(--line); padding: 0 13px; }
+.identity { height: 66px; padding-left: 10px; font-size: 15px; font-weight: 650; gap: 3px; }
+.tabs { display: grid; gap: 5px; margin-top: 16px; }
+.tab { justify-content: flex-start; padding: 10px 14px; gap: 12px; color: var(--quiet); border-radius: 9px; }
+.tab:hover { background: var(--paper); }
+.tab.current { color: var(--accent); background: var(--tint); font-weight: 600; }
+.settings .topbar { padding: 0 18px 0 30px; border-bottom: 1px solid var(--line); }
+.settings h1 { font-size: 19px; font-weight: 650; margin: 0; }
+.settings .statusbar { display: contents; }
+.settings .status { bottom: 20px; z-index: 100; }
+.pane { padding: 0 30px 30px; overflow-y: auto; }
+.pane > div { max-width: 870px; margin: auto; }
 .group {
   margin-top: 22px;
 }
@@ -74,22 +22,22 @@ body.settings .shell {
 .group-head h2 {
   margin: 0;
   color: var(--ctp-text);
-  font-size: 0.95em;
+  font-size: 15px;
   font-weight: 700;
 }
 
 .group-sub {
   margin: 3px 0 0;
   color: var(--ctp-subtext0);
-  font-size: 0.85em;
+  font-size: 12px;
   line-height: 1.5;
 }
 
 .rows {
   margin-top: 10px;
-  border: 1px solid var(--ctp-surface1);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--ctp-surface0);
+  background: var(--paper);
   overflow: hidden;
 }
 
@@ -104,7 +52,7 @@ body.settings .shell {
   align-items: center;
   gap: 14px;
   min-height: 46px;
-  padding: 9px 14px;
+  padding: 12px 16px;
 }
 
 /* `display: flex` 是作者样式，优先级压过 [hidden] 的浏览器默认规则 ——
@@ -115,7 +63,7 @@ body.settings .shell {
 }
 
 .row:not([hidden]) ~ .row:not([hidden]) {
-  border-top: 1px solid color-mix(in srgb, var(--ctp-surface1) 60%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
 
 .row-block {
@@ -139,13 +87,13 @@ body.settings .shell {
 .row-sub {
   margin-top: 2px;
   color: var(--ctp-subtext0);
-  font-size: 0.84em;
+  font-size: 12px;
   line-height: 1.45;
 }
 
 /* 中文字体选错成纯拉丁族时的警告，见 docs/adr/0001 */
 .row-sub.warn {
-  color: var(--ctp-yellow);
+  color: var(--warning);
 }
 
 /* 控件保持自然宽度，不跟着文字一起被压缩 */
@@ -168,7 +116,7 @@ body.settings .shell {
   overflow-wrap: anywhere;
   user-select: text;
   -webkit-user-select: text;
-  font-size: 0.85em;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -179,18 +127,18 @@ body.settings .shell {
 .combo-input {
   min-width: 0;
   padding: 6px 10px;
-  border: 1px solid var(--ctp-surface1);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--ctp-mantle);
+  background: var(--wash);
   color: var(--ctp-text);
   font-family: inherit;
-  font-size: inherit;
+  font-size: 13px;
   transition: border-color 130ms ease, box-shadow 130ms ease;
 }
 
 .entry,
 .combo-input {
-  width: min(340px, 100%);
+  width: min(260px, 100%);
 }
 
 .textarea {
@@ -214,7 +162,7 @@ body.settings .shell {
 
 .combo {
   position: relative;
-  width: min(340px, 100%);
+  width: min(260px, 100%);
 }
 
 /* ---------- 开关 ---------- */
@@ -247,7 +195,7 @@ body.settings .shell {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--ctp-base);
+  background: var(--paper);
   transition: transform 160ms ease;
 }
 
@@ -266,20 +214,20 @@ body.settings .shell {
 /* ---------- 按钮 ---------- */
 
 .btn {
-  padding: 6px 14px;
-  border: 1px solid var(--ctp-surface1);
+  padding: 6px 11px;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--ctp-surface0);
+  background: var(--paper);
   color: var(--ctp-text);
   font-family: inherit;
-  font-size: inherit;
+  font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 130ms ease, border-color 130ms ease;
 }
 
 .btn:hover {
-  background: var(--ctp-surface1);
+  background: var(--line);
 }
 
 .btn:disabled {
@@ -290,7 +238,7 @@ body.settings .shell {
 .btn.accent {
   border-color: transparent;
   background: var(--ctp-blue);
-  color: var(--ctp-base);
+  color: var(--contrast);
   font-weight: 600;
 }
 
@@ -341,7 +289,7 @@ body.settings .shell {
 }
 
 .notice.warn {
-  background: color-mix(in srgb, var(--ctp-yellow) 14%, transparent);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
   color: var(--ctp-text);
 }
 
@@ -379,8 +327,8 @@ body.settings .shell {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: color-mix(in srgb, var(--ctp-crust) 62%, transparent);
-  animation: fade-in 140ms ease both;
+  background: #0b1a2152;
+  animation: fade-in 130ms var(--settle);
 }
 
 .modal {
@@ -388,12 +336,13 @@ body.settings .shell {
   flex-direction: column;
   width: min(620px, 100%);
   /* 下面 .wide 会覆盖宽度 */
-  max-height: 100%;
-  border: 1px solid var(--ctp-surface1);
+  max-height: calc(100vh - 48px);
+  box-shadow: 0 20px 60px #001a2130;
+  border: 1px solid var(--line);
   border-radius: 14px;
-  background: var(--ctp-base);
+  background: var(--paper);
   overflow: hidden;
-  animation: modal-in 160ms ease both;
+  animation: modal-in 175ms var(--settle);
 }
 
 @keyframes fade-in {
@@ -404,14 +353,14 @@ body.settings .shell {
 
 @keyframes modal-in {
   from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    opacity: .35;
+    transform: translateY(7px) scale(.988);
   }
 }
 
 .modal-head {
   padding: 14px 18px;
-  background: var(--ctp-mantle);
+  background: var(--wash);
   font-weight: 700;
 }
 
@@ -431,7 +380,7 @@ body.settings .shell {
   justify-content: flex-end;
   gap: 8px;
   padding: 12px 18px;
-  background: var(--ctp-mantle);
+  background: var(--wash);
 }
 
 /* ---------- 快捷键录制 ---------- */
@@ -439,12 +388,12 @@ body.settings .shell {
 .hotkey {
   min-width: 132px;
   padding: 6px 12px;
-  border: 1px solid var(--ctp-surface1);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--ctp-mantle);
+  background: var(--wash);
   color: var(--ctp-text);
   font-family: inherit;
-  font-size: inherit;
+  font-size: 13px;
   /* 组合键要一眼能读，字距松一点 */
   letter-spacing: 0.04em;
   text-align: center;
@@ -453,13 +402,13 @@ body.settings .shell {
 }
 
 .hotkey:hover {
-  background: var(--ctp-surface0);
+  background: var(--paper);
 }
 
 /* 录制中：边框和底色都换掉，让"现在按什么都会被抓走"这件事一目了然 */
 .hotkey.recording {
   border-color: var(--ctp-mauve);
-  background: color-mix(in srgb, var(--ctp-mauve) 16%, var(--ctp-mantle));
+  background: color-mix(in srgb, var(--ctp-mauve) 16%, var(--wash));
   color: var(--ctp-mauve);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ctp-mauve) 22%, transparent);
 }
@@ -484,3 +433,59 @@ body.settings .shell {
   color: var(--ctp-blue);
   text-decoration: underline;
 }
+
+.row-title { font-weight: 550; }
+.row-text, .group-sub, .notice { overflow-wrap: anywhere; }
+.row-tail { max-width: 61%; flex-wrap: wrap; }
+.row-tail > * { max-width: 100%; }
+.select-wrap, .select-wrap .dd { display: flex; min-width: 0; }
+.select-wrap .dd-trigger { font-size: 13px; }
+.row .entry, .row .combo-input { background: var(--wash); }
+.row.current { background: color-mix(in srgb, var(--accent) 5%, var(--paper)); }
+.badge { background: var(--tint); }
+.btn.danger { border-color: transparent; background: transparent; }
+.btn.accent:hover { background: var(--accent); filter: brightness(1.08); }
+.modal-head { font-size: 16px; }
+@media (max-width: 760px) {
+  body.settings .shell { grid-template-columns: 126px minmax(0, 1fr); grid-template-rows: 54px minmax(0, 1fr); }
+  .settings aside { padding: 0 7px; }
+  .identity { font-size: 13px; height: 54px; padding-left: 3px; }
+  .settings .topbar { padding: 0 12px 0 16px; }
+  .pane { padding: 0 16px 20px; }
+  .row { padding: 10px 12px; gap: 8px; }
+  .row-tail { max-width: 60%; gap: 4px; }
+  .row-tail .btn { padding: 6px 9px; }
+  .combo, .entry { width: min(215px, 100%); }
+}
+
+.model-summary,.model-tools,.model-line,.model-line label { display:flex; align-items:center; gap:10px; min-width:0; }
+.model-info,.model-line small,.model-summary { color:var(--quiet); font-size:12px; overflow-wrap:anywhere; }
+.model-summary { margin:16px 0; padding:12px; border-radius:9px; background:var(--tint); flex-wrap:wrap; }
+.model-summary b { font-size:14px; color:var(--accent); }
+.model-active { margin-left:auto; font-weight:600; }
+.model-tools .entry { flex:1; }
+.model-tools + .group-sub { margin:10px 0; }
+.model-list { border:1px solid var(--line); border-radius:10px; max-height:min(320px,42vh); overflow:auto; margin:12px 0; }
+.model-line { padding:8px 12px; min-height:47px; }
+.model-line + .model-line { border-top:1px solid var(--line); }
+.model-line:hover { background:var(--wash); }
+.model-line label { flex:1; cursor:pointer; overflow-wrap:anywhere; }
+.model-line input { margin:0; width:16px; height:16px; flex:none; accent-color:var(--accent); }
+.model-line button { color:var(--accent); font-size:12px; border:none; padding:4px 7px; }
+.manage-models { color:var(--accent); }
+
+.about-identity { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.about-identity h2 { font-size: 20px; letter-spacing: .03em; }
+.about-identity .group-sub { font-size: 13px; white-space: pre-wrap; }
+
+.tab { transition: color 140ms ease, background-color 140ms ease; }
+.tab.current svg { animation: select-tab 180ms var(--settle); }
+@keyframes select-tab { from { transform: translateX(-3px); } }
+.page-enter { animation: page-in 165ms var(--settle); }
+@keyframes page-in { from { opacity:.52; transform:translateY(5px); } }
+.modal-exit { pointer-events:none; position:fixed; inset:0; z-index:50; background:#0b1a2152; animation:veil-out 95ms ease-out forwards; }
+@keyframes veil-out { to { opacity:0; } }
+.model-line.choice-changed { animation: choice-flash 350ms ease-out; }
+.model-line.choice-changed input { animation: check-choice 220ms var(--settle); }
+@keyframes choice-flash { from { background-color:var(--tint); } }
+@keyframes check-choice { from { transform:scale(.77); } 50% { transform:scale(1.13); } }

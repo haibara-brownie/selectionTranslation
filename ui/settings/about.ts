@@ -1,3 +1,4 @@
+import { brandImage } from "../lib/icons";
 /**
  * 「关于」页：版本、日志、依赖自检（对照 GTK 版的 `settings_ui.rs::build_about`）。
  *
@@ -45,8 +46,12 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
 
   // ---------- 程序本身 ----------
 
-  const g = group("selectionTranslation");
-  addRow(g, actionRow("版本", info.version));
+  const g = group("划词翻译");
+  const head = g.querySelector<HTMLElement>(".group-head")!;
+  head.classList.add("about-identity");
+  const details = h("div", {}, ...Array.from(head.childNodes),
+    h("p", { class: "group-sub" }, `selectionTranslation  ·  v${info.version}  ·  ${OS_LABEL[info.os] ?? info.os}`));
+  head.append(brandImage(72), details);
   addRow(
     g,
     h("div", { class: "row row-block" },
@@ -56,7 +61,6 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
       ),
     ),
   );
-  addRow(g, actionRow("运行平台", OS_LABEL[info.os] ?? info.os));
   addRow(
     g,
     actionRow("仓库地址", info.repoUrl, button("打开", open(info.repoUrl, "仓库主页"))),
@@ -65,7 +69,7 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
     g,
     actionRow(
       "配置文件",
-      `${info.configPath}　里面有 API key，文件权限是 0600（只有你自己能读），发日志或截图求助时别把它带上。`,
+      `${info.configPath}　含明文 API key，请勿分享。`,
       button("打开所在目录", open(parentDir(info.configPath), "配置目录")),
     ),
   );
@@ -75,7 +79,7 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
 
   const gLog = group(
     "运行日志",
-    "取词结果、实际发给模型的内容、服务端返回的状态都记在这里。翻译结果不对时先看它。",
+    "排查取词和模型连接问题。分享前请检查是否包含敏感信息。",
   );
   addRow(
     gLog,
@@ -87,22 +91,13 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
   );
   addRow(
     gLog,
-    actionRow("轮转与隐私", "超过 1 MB 自动轮转，不会无限长大。日志里不记录 API key。"),
-  );
-  addRow(
-    gLog,
-    actionRow(
-      "译文不对时看哪一行",
-      "找「发起翻译」那一行的 user 字符数 和 user 预览 —— 那才是真正发给模型的内容，" +
-        "跟你以为选中的往往不一样（多选了一段、少选了半句、复制到的是旧剪贴板）。" +
-        "预览里会把肉眼看不见的字符标出来：<ZWSP> 零宽空格、<BOM> 字节序标记、<NBSP> 不换行空格。",
-    ),
+    actionRow("轮转与隐私", "超过 1 MB 自动轮转。旧版日志可能含原文。"),
   );
   pane.append(gLog);
 
   // ---------- 依赖自检 ----------
 
-  const gDeps = group("依赖自检", "取词、模拟按键这些事要靠系统上的外部程序，缺了会直接影响能不能用。");
+  const gDeps = group("依赖自检", "查看当前系统的取词支持和限制。");
   for (const d of info.deps) {
     addRow(gDeps, statusRow(d.name, d.ok, d.note));
   }
@@ -112,7 +107,7 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
   if (info.deps.length === 0) {
     pane.append(notice("这个平台还没有依赖自检项。", "info"));
   } else if (bad.length === 0) {
-    pane.append(notice("依赖齐全，取词该走的路都通。", "ok"));
+    pane.append(notice("未发现缺失项。取词结果仍取决于目标程序。", "ok"));
   } else {
     pane.append(
       notice(

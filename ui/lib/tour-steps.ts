@@ -16,8 +16,9 @@ export type TourContext = {
 
 export function buildSteps(ctx: TourContext): TourStep[] {
   const isMac = ctx.os === "macos";
-  const kTranslate = formatShortcut(ctx.hotkeys[0], isMac);
-  const kSettings = formatShortcut(ctx.hotkeys[1], isMac);
+  const escape = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  const kTranslate = escape(formatShortcut(ctx.hotkeys[0], isMac));
+  const kSettings = escape(formatShortcut(ctx.hotkeys[1], isMac));
   const trayWord = isMac ? "菜单栏图标" : "托盘图标";
 
   return [
@@ -26,7 +27,7 @@ export function buildSteps(ctx: TourContext): TourStep[] {
       window: "popup",
       title: "欢迎用划词翻译",
       body:
-        "<p>选中任意界面里的文字，按一下快捷键，译文就浮出来。</p>" +
+        "<p>在支持取词的窗口选中文字，按一下快捷键，译文就浮出来。</p>" +
         "<p>还差一步才能用：得先告诉它用哪家大模型。" +
         "接下来带你配一遍，大概一分钟。</p>",
       nextLabel: "下一步",
@@ -110,9 +111,9 @@ export function buildSteps(ctx: TourContext): TourStep[] {
       window: "popup",
       title: "配好了，开始用吧",
       body:
-        `<p>选中任意界面里的文字，按 <kbd>${kTranslate}</kbd>。</p>` +
+        `<p>在支持取词的窗口选中文字，按 <kbd>${kTranslate}</kbd>。</p>` +
         `<p>不想选也行：直接在原文框里敲，<kbd>Ctrl</kbd>+<kbd>↩</kbd> 翻译。</p>` +
-        `<p>顶部换风格、底部换模型，换完自动重译。<kbd>Esc</kbd> 收起。</p>` +
+        `<p>底部可换风格和模型。<kbd>Esc</kbd> 收起。</p>` +
         `<p>${trayWord}左键开输入框、中键翻译选中的文字。</p>`,
       nextLabel: "开始用",
     },

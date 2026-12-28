@@ -1,0 +1,5 @@
+{
+  "identifier": "pin",
+  "windows": ["popup"],
+  "permissions": ["core:window:allow-set-always-on-top"]
+}

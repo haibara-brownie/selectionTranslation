@@ -26,9 +26,9 @@
   gap: 8px;
   min-width: 0;
   padding: 6px 10px;
-  border: 1px solid var(--ctp-surface1);
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--ctp-mantle);
+  background: var(--wash);
   color: var(--ctp-text);
   font-family: inherit;
   font-size: inherit;
@@ -38,7 +38,7 @@
 }
 
 .dd-trigger:hover:not(:disabled) {
-  background: var(--ctp-surface0);
+  background: var(--paper);
 }
 
 .dd-trigger:focus-visible {
@@ -62,14 +62,20 @@
 
 .dd-caret {
   flex: none;
-  font-size: 10px;
+  font-size: 0;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  margin: 0 3px;
   line-height: 1;
   color: var(--ctp-subtext0);
   transition: transform 130ms ease;
 }
 
 .dd-trigger[aria-expanded="true"] .dd-caret {
-  transform: rotate(180deg);
+  transform: translateY(2px) rotate(225deg);
 }
 
 /* ---------- 弹层 ---------- */
@@ -83,17 +89,19 @@
   z-index: 200;
   max-height: 280px;
   padding: 5px;
-  border: 1px solid var(--ctp-surface1);
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: var(--ctp-surface0);
+  background: var(--paper);
   /* 用 crust（每个风味里最深的那档）而不是裸黑色：浅色主题下纯黑阴影显得脏 */
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--ctp-crust) 45%, transparent);
+  box-shadow: 0 8px 24px var(--shade);
   overflow-y: auto;
-  animation: combo-in 130ms ease both;
+  transform-origin: 50% 0;
+  animation: combo-in 145ms var(--settle);
 }
 
 /* 翻到锚点上方时换个进场方向；位置本身由 JS 算 */
 .combo-list.up {
+  transform-origin: 50% 100%;
   animation-name: combo-in-up;
 }
 
@@ -106,15 +114,15 @@
 
 @keyframes combo-in {
   from {
-    opacity: 0;
-    transform: translateY(-4px);
+    opacity: .45;
+    transform: translateY(-5px) scale(.985);
   }
 }
 
 @keyframes combo-in-up {
   from {
-    opacity: 0;
-    transform: translateY(4px);
+    opacity: .45;
+    transform: translateY(5px) scale(.985);
   }
 }
 
@@ -129,7 +137,7 @@
 
 .combo-item:hover,
 .combo-item.active {
-  background: var(--ctp-surface1);
+  background: var(--tint);
 }
 
 .combo-item.current {

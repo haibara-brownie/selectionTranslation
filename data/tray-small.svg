@@ -1,22 +1,18 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!--
-  托盘小尺寸专用的彩色图标（Linux 的 ksni 在 22 / 32 两档用它）。
-
-  **为什么不直接缩应用图标：** 应用图标是按 128 设计的，外层留了 8 单位安全边距，
-  选区条里排着「A→文」三个字形。缩到 22 像素时，安全边距吃掉两侧各 1.4 像素，
-  三个字形总共只分到约 12 个物理像素 —— 平均每字 4 像素，「文」必然糊成一团，
-  四角括号退化成噪点。实测确认过。
-
-  所以小尺寸换一套构图：去掉安全边距（面板自己会留白）、去掉角标、去掉字形，
-  只留「选区条 + 箭头」这个母题 —— 和 macOS 菜单栏那份单色图同构，
-  两个平台的托盘看起来是同一个东西。
-
-  48 / 64 那两档仍用应用图标本身，那个尺寸放得下全部细节。
-  配色取自应用图标，改色时两份一起改。
--->
-<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
-  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="#1c2421"/>
-  <rect x="4" y="7" width="16" height="10" rx="3" fill="#72deb8"/>
-  <path d="M8 12h7m-2.8-2.8 2.8 2.8-2.8 2.8" fill="none" stroke="#1c2421"
-        stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="base" x2=".1" y2="1">
+      <stop stop-color="#a7ffbf"/><stop offset=".45" stop-color="#36e89f"/><stop offset="1" stop-color="#00aa96"/>
+    </linearGradient>
+  </defs>
+  <rect x=".55" y=".55" width="30.9" height="30.9" rx="8.3" fill="url(#base)" stroke="#007f70" stroke-opacity=".52" stroke-width=".95"/>
+  <g transform="translate(-.35 -.45) rotate(-10 10.8 12.4)">
+    <rect x="2.8" y="4.5" width="16.6" height="16.9" rx="3.9" fill="#00735c"/>
+    <rect x="2.8" y="4" width="16.6" height="16.5" rx="3.9" fill="#004b46"/>
+    <path transform="translate(.18 -.2) scale(.91 .98)" fill="white" fill-rule="evenodd" d="M4.9 17.8L9.6 6.6H12.7L17.3 17.8H14.2L13.3 15.2H8.9L8 17.8ZM9.6 12.9H12.6L11.1 8.9Z"/>
+  </g>
+  <g transform="translate(.4 .6) rotate(10 21.1 20.2)">
+    <rect x="13" y="12.7" width="16.4" height="16.9" rx="3.8" fill="#00725f"/>
+    <rect x="13" y="12" width="16.4" height="16.5" rx="3.8" fill="#fff" stroke="#004a44" stroke-width=".65" paint-order="stroke fill"/>
+    <path fill="#00453f" fill-rule="evenodd" d="M20 14H22.4V16H27.3V18.2H25.6Q24.8 21 23 22.9Q24.9 24 27.2 24.5L26.1 26.8Q23.1 26 21.2 24.5Q18.9 26.2 16.2 26.8L15 24.5Q17.5 24 19.4 22.9Q17.6 20.9 16.8 18.2H15V16H20ZM19.2 18.2Q19.9 20.1 21.2 21.4Q22.6 20 23.2 18.2Z"/>
+  </g>
 </svg>

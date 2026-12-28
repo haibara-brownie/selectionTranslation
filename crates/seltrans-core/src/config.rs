@@ -22,12 +22,64 @@ pub struct Provider {
     /// 上次「拉取模型」的结果，仅作下拉缓存
     #[serde(default)]
     pub models: Vec<String>,
+    /// None follows future additions; Some([]) explicitly disables all models.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visible_models: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub manual_models: Vec<String>,
     /// 附加请求体（JSON 对象字符串），会合并进请求。例如 {"reasoning_effort":"none"}
     #[serde(default)]
     pub extra_body: String,
 }
 
 impl Provider {
+    pub fn permits(&self, model: &str) -> bool {
+        !model.trim().is_empty()
+            && self
+                .visible_models
+                .as_ref()
+                .is_none_or(|ids| ids.iter().any(|m| m == model))
+            && (self.model == model
+                || self
+                    .models
+                    .iter()
+                    .chain(&self.manual_models)
+                    .any(|m| m == model))
+    }
+
+    pub fn visible(&self) -> Vec<String> {
+        let mut seen = std::collections::HashSet::new();
+        let allowed = self
+            .visible_models
+            .as_ref()
+            .map(|ms| ms.iter().collect::<std::collections::HashSet<_>>());
+        std::iter::once(&self.model)
+            .chain(&self.manual_models)
+            .chain(&self.models)
+            .filter(|m| {
+                !m.trim().is_empty()
+                    && seen.insert(*m)
+                    && allowed.as_ref().is_none_or(|ids| ids.contains(*m))
+            })
+            .cloned()
+            .collect()
+    }
+
+    pub fn validate_model(&self) -> Result<(), String> {
+        if !self.permits(&self.model) {
+            return Err("当前模型不可用，请在供应商中勾选可见模型。".into());
+        }
+        if let Ok(serde_json::Value::Object(extra)) = serde_json::from_str(&self.extra_body)
+            && (extra
+                .get("model")
+                .is_some_and(|m| m.as_str() != Some(&self.model))
+                || extra.contains_key("models"))
+        {
+            return Err("附加请求体不能替换所选模型。".into());
+        }
+        Ok(())
+    }
+
     pub fn is_anthropic(&self) -> bool {
         self.kind == "anthropic"
     }
@@ -170,10 +222,24 @@ impl Default for Config {
 
 impl Config {
     pub fn active_provider(&self) -> Option<&Provider> {
-        self.providers
+        if self.active_provider.is_empty() {
+            return self.providers.first();
+        }
+        let mut matches = self
+            .providers
             .iter()
-            .find(|p| p.id == self.active_provider)
-            .or_else(|| self.providers.first())
+            .filter(|p| p.id == self.active_provider);
+        let provider = matches.next()?;
+        matches.next().is_none().then_some(provider)
+    }
+
+    pub fn requested_provider(&self, id: &str, model: &str) -> Result<&Provider, String> {
+        let p = self
+            .active_provider()
+            .filter(|p| p.id == id && p.model == model)
+            .ok_or("供应商或模型已更改，请重新打开浮窗确认。")?;
+        p.validate_model()?;
+        Ok(p)
     }
 
     pub fn prompt_by_id(&self, id: &str) -> Option<&Prompt> {

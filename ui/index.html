@@ -8,57 +8,47 @@
     <link rel="stylesheet" href="./tour.css" />
     <link rel="stylesheet" href="./dropdown.css" />
     <!-- 调色板与字体分档由 Rust 生成后注入，见 popup.ts -->
-    <style id="theme"></style>
+    <style id="theme">:root{--ctp-base:#eff1f5;--ctp-surface0:#ccd0da;--ctp-surface2:#acb0be}@media(prefers-color-scheme:dark){:root{--paper:#192527;--wash:#243031;--ink:#edf6f6;--quiet:#b0c1c7}}</style>
   </head>
-  <body>
+  <body class="popup">
     <div class="shell">
-      <!-- 顶栏：整条都可拖动窗口，按钮除外 -->
       <header class="topbar" data-tauri-drag-region>
-        <button id="retranslate" class="icon-btn" title="重新翻译（Ctrl+Enter）">↻</button>
-
-        <div class="spacer"></div>
-
-        <div class="chip" title="翻译风格">
-          <select id="prompt"></select>
-        </div>
-
-        <div class="spacer"></div>
-
-        <button id="copy" class="icon-btn" title="复制译文（Ctrl+C）">⧉</button>
-        <button id="settings" class="icon-btn" title="设置">⚙</button>
-        <button id="close" class="icon-btn danger" title="关闭（Esc）">✕</button>
+        <span class="brand" aria-hidden="true"></span>
+        <strong data-tauri-drag-region>划词翻译</strong>
+        <div class="spacer" data-tauri-drag-region></div>
+        <button id="pin" class="icon-btn" data-icon="pin" title="窗口置顶" aria-pressed="false"></button>
+        <button id="settings" class="icon-btn" data-icon="settings" title="设置"></button>
+        <button id="close" class="icon-btn danger" data-icon="close" title="关闭（Esc）"></button>
       </header>
-
       <main class="content">
-        <div class="section-head">
-          <span class="section-title">原文</span>
-          <span id="src-count" class="count"></span>
-        </div>
-        <div class="card">
-          <textarea
-            id="source"
-            spellcheck="false"
-            placeholder="在这里输入或粘贴要翻译的内容，Ctrl+Enter 翻译"
-          ></textarea>
-        </div>
-
-        <div class="section-head">
-          <span class="section-title">译文</span>
-          <span id="spinner" class="spinner" hidden></span>
-        </div>
-        <div class="card grow">
-          <div id="output" class="output"></div>
-        </div>
+        <section class="original">
+          <div class="section-head">
+            <label for="source">原文</label>
+            <span id="src-count"></span>
+            <div class="spacer"></div>
+          </div>
+          <textarea id="source" dir="auto" spellcheck="false" placeholder="输入或粘贴原文，按 Ctrl + Enter 翻译"></textarea>
+        </section>
+        <section class="result">
+          <div class="section-head">
+            <span data-icon="language"></span>
+            <select id="language" aria-label="本次翻译的目标语言"></select>
+            <span id="spinner" class="spinner" hidden></span>
+            <div class="spacer"></div>
+            <button id="copy" data-icon="copy" title="复制译文（Ctrl+C）" disabled>复制译文</button>
+          </div>
+          <div id="notice" role="status" hidden><strong></strong><p></p></div>
+          <div id="output" dir="auto" class="output" aria-label="译文" tabindex="0"></div>
+        </section>
       </main>
-
       <footer class="statusbar">
-        <div class="chip" title="模型">
-          <select id="model"></select>
-        </div>
-        <span id="status" class="status"></span>
+        <div class="chip"><select id="prompt" aria-label="翻译风格"></select></div>
+        <div class="chip"><select id="model" aria-label="模型"></select></div>
+        <div class="spacer"></div>
+        <button id="retranslate" data-icon="arrow" title="翻译（Ctrl+Enter）">翻译</button>
       </footer>
+      <span id="status" class="status" role="status"></span>
     </div>
-
     <script type="module" src="./popup.ts"></script>
   </body>
 </html>

@@ -1,16 +1,68 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!--
-  彩色应用图标的唯一矢量源。
-
-  外层 8 单位透明边距给 macOS Dock、Windows ICO 和 Linux 启动器留出安全区；字形全部
-  转成路径，避免无字体环境下光栅化结果漂移。macOS 菜单栏不用这份彩色图，见
-  tray-mono.svg。
--->
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
-  <rect x="8" y="8" width="112" height="112" rx="27" fill="#1c2421"/>
-  <rect x="22" y="42" width="84" height="44" rx="10" fill="#72deb8"/>
-  <path d="M18 50V38h12M110 78v12H98" fill="none" stroke="#f2f4ee" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path transform="matrix(1.4 0 0 1.4 15.6 43.7)" fill="#1c2421" d="M11.493252361673415 22.5H14.732118758434549L15.854925775978408 18.397435897435898H21.01551956815115L22.138326585695008 22.5H25.506747638326587L20.389338731443996 6.5H16.610661268556008ZM16.545883940620783 15.914304993252362 17.020917678812417 14.165317139001349C17.49595141700405 12.502699055330634 17.94939271255061 10.6889338731444 18.381241565452093 8.939946018893387H18.46761133603239C18.94264507422402 10.645748987854251 19.374493927125506 12.502699055330634 19.871120107962213 14.165317139001349L20.346153846153847 15.914304993252362Z"/>
-  <path d="M58 64h12m-5-5 5 5-5 5" fill="none" stroke="#1c2421" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
-  <path transform="matrix(1.48 0 0 1.48 42.1 15.16)" fill="#1c2421" d="M28.58490566037736 26.14465408805032C28.946540880503143 26.820754716981135 29.30817610062893 27.716981132075475 29.4811320754717 28.36163522012579H22.79874213836478V30.201257861635227H25.28301886792453C26.132075471698112 32.418238993710695 27.232704402515722 34.320754716981135 28.647798742138363 35.89308176100629C27.0125786163522 37.16666666666667 24.968553459119498 38.06289308176101 22.5 38.676100628930826C22.87735849056604 39.11635220125787 23.443396226415093 39.99685534591195 23.647798742138363 40.45283018867925C26.17924528301887 39.71383647798743 28.30188679245283 38.66037735849057 30.047169811320757 37.24528301886793C31.71383647798742 38.644654088050316 33.742138364779876 39.682389937106926 36.22641509433962 40.34276729559749C36.509433962264154 39.82389937106919 37.075471698113205 39.00628930817611 37.5 38.58176100628931C35.12578616352201 38.04716981132076 33.144654088050316 37.10377358490567 31.50943396226415 35.86163522012579C32.90880503144654 34.33647798742139 33.977987421383645 32.46540880503145 34.77987421383648 30.201257861635135H37.20125786163522V28.36163522012579H30.345911949685537L31.68238993710692 27.937106918238996C31.4937106918239 27.292452830188683 31.02201257861635 26.286163522012578 30.59748427672956 25.54716981132076ZM30.07861635220126 34.57232704402516C28.867924528301884 33.33018867924529 27.92452830188679 31.85220125786164 27.232704402515722 30.201257861635227H32.672955974842765C32.02830188679245 31.930817610062896 31.179245283018865 33.37735849056604 30.07861635220126 34.57232704402516Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 512 512">
+  <title>划词翻译</title>
+  <defs>
+    <linearGradient id="mint" x1=".39" y1="0" x2=".57" y2="1">
+      <stop stop-color="#aaffbf"/><stop offset=".23" stop-color="#67f6a8"/>
+      <stop offset=".5" stop-color="#25e2a0"/><stop offset=".76" stop-color="#03c4a2"/>
+      <stop offset="1" stop-color="#00a794"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#bcffd4"/><stop offset=".45" stop-color="#2adf9e"/><stop offset="1" stop-color="#008f84"/>
+    </linearGradient>
+    <linearGradient id="gloss" x2="0" y2="1">
+      <stop stop-color="#fff" stop-opacity=".97"/><stop offset=".16" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".6" stop-color="#67ffd0" stop-opacity=".04"/><stop offset=".96" stop-color="#63ffdc" stop-opacity=".12"/>
+      <stop offset="1" stop-color="#52f6d8" stop-opacity=".54"/>
+    </linearGradient>
+    <linearGradient id="jade" x1=".2" y1="0" x2=".7" y2="1">
+      <stop stop-color="#148780"/><stop offset=".105" stop-color="#076b66"/>
+      <stop offset=".52" stop-color="#00504e"/><stop offset="1" stop-color="#003b37"/>
+    </linearGradient>
+    <linearGradient id="paper" x1=".45" y1="0" x2=".55" y2="1">
+      <stop stop-color="#fff"/><stop offset=".2" stop-color="#f7f8f9"/>
+      <stop offset=".8" stop-color="#e9ecef"/><stop offset="1" stop-color="#e5e8eb"/>
+    </linearGradient>
+    <linearGradient id="paperEdge" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".74" stop-color="#e9edf2"/><stop offset="1" stop-color="#cbd1d4"/>
+    </linearGradient>
+    <linearGradient id="ink" x2="0" y2="1">
+      <stop stop-color="#005451"/><stop offset="1" stop-color="#003936"/>
+    </linearGradient>
+    <filter id="diffuse" x="-45%" y="-45%" width="190%" height="205%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+    <filter id="near" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="4.5"/>
+    </filter>
+    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="2"/>
+    </filter>
+    <path id="tile" d="M150 0H306C358 0 382 7 407 26C443 53 456 87 456 149V315C456 375 445 407 413 434C389 454 361 462 309 462H147C95 462 67 454 43 434C11 407 0 375 0 315V149C0 87 13 53 49 26C74 7 98 0 150 0Z"/>
+    <clipPath id="tileClip"><use xlink:href="#tile"/></clipPath>
+    <path id="back" d="M72 91L214 64Q256 56 263 99L285 229Q293 271 251 281L101 313Q57 322 49 279L28 149Q22 102 72 91Z"/>
+    <path id="front" d="M268 155L388 177Q439 186 429 237L400 371Q391 419 343 410L212 386Q164 377 175 331L209 193Q220 146 268 155Z"/>
+    <path id="a" fill-rule="evenodd" d="M87 262L120 123L153 116.5L217 238L185 245L171 215L124 223L117 257ZM128.5 199L162 193L140 146Z"/>
+    <path id="wen" d="M306 214L331 217L332 241L390 252L386 273L360 268Q345 296 321 316Q343 338 371 350L354 371Q323 356 301 330Q272 347 236 352L227 328Q260 325 288 311Q272 285 266 252L242 248L246 227L307 238ZM289 256Q294 280 307 299Q325 284 337 264Z" fill-rule="evenodd"/>
+  </defs>
+  <g transform="translate(28 23)">
+    <use xlink:href="#tile" y="4" fill="url(#edge)"/>
+    <g clip-path="url(#tileClip)">
+      <use xlink:href="#tile" fill="url(#mint)"/>
+      <use xlink:href="#tile" transform="translate(4 5) scale(.9825 .979)" fill="none" stroke="url(#gloss)" stroke-width="7" filter="url(#soft)"/>
+      <use xlink:href="#back" y="19" x="4" fill="#002f2c" opacity=".52" filter="url(#diffuse)"/>
+      <use xlink:href="#back" y="8" fill="#002e27" opacity=".35" filter="url(#near)"/>
+      <use xlink:href="#back" y="4" fill="#003b31"/>
+      <use xlink:href="#back" fill="url(#jade)" stroke="#004540" stroke-width="1"/>
+      <path d="M30 134Q36 100 74 93L212 66Q247 59 258 86" fill="none" stroke="#77f2ef" opacity=".59" stroke-width="3.3" filter="url(#soft)"/>
+      <use xlink:href="#a" y="2" fill="#002e29" opacity=".7"/>
+      <use xlink:href="#a" fill="url(#paper)"/>
+      <use xlink:href="#front" x="1" y="18" fill="#002825" opacity=".5" filter="url(#diffuse)"/>
+      <use xlink:href="#front" y="7" fill="#002d28" opacity=".31" filter="url(#near)"/>
+      <use xlink:href="#front" y="3.5" fill="url(#paperEdge)"/>
+      <use xlink:href="#front" fill="url(#paper)" stroke="#fff" stroke-opacity=".72" stroke-width="1.4"/>
+      <path d="M212 194Q222 149 268 158L389 180Q411 184 421 201" fill="none" stroke="#fff" stroke-width="5" filter="url(#soft)"/>
+      <use xlink:href="#wen" y="1.7" fill="white"/>
+      <use xlink:href="#wen" fill="url(#ink)"/>
+    </g>
+  </g>
 </svg>

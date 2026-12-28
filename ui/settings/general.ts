@@ -114,7 +114,7 @@ function buildTranslate(ctx: Ctx, langs: [string, string][]): HTMLElement {
   );
   setRowVisible(customRow, !known);
 
-  const langRow = comboRow("目标语言", "译文要输出成哪种语言", options, known ? ctx.config.targetLang : CUSTOM_LANG, (v) => {
+  const langRow = comboRow("目标语言", "浮窗可以临时切换目标语言", options, known ? ctx.config.targetLang : CUSTOM_LANG, (v) => {
     if (v === CUSTOM_LANG) {
       setRowVisible(customRow, true);
       const typed = customRow.querySelector<HTMLInputElement>("input.entry")?.value.trim() ?? "";
@@ -136,10 +136,10 @@ function buildTranslate(ctx: Ctx, langs: [string, string][]): HTMLElement {
   if (ctx.config.prompts.length === 0) {
     addRow(g, actionRow("默认提示词", "还没有提示词，去「提示词」页新建或恢复内置"));
   } else {
-    const opts: [string, string][] = ctx.config.prompts.map((p) => [p.id, `${p.icon} ${p.name}`]);
+    const opts: [string, string][] = ctx.config.prompts.map((p) => [p.id, p.name]);
     addRow(
       g,
-      comboRow("默认提示词", "弹窗打开时默认用哪一套", opts, ctx.config.activePrompt, (id) => {
+      comboRow("默认提示词", "新翻译使用的风格", opts, ctx.config.activePrompt, (id) => {
         ctx.config.activePrompt = id;
         ctx.save();
       }),
@@ -177,7 +177,7 @@ function buildSelection(ctx: Ctx, copy: SettingsPlatformCopy): HTMLElement {
 function buildAppearance(ctx: Ctx, themes: [string, string][], fonts: string[]): HTMLElement[] {
   const g = group(
     "外观",
-    "配色取自 Catppuccin 官方调色板。「跟随系统」会跟着桌面的深浅色设置在 Latte 与 Mocha 之间自动切换。",
+    "跟随系统时，浅色使用 Latte，深色使用 Mocha。",
   );
 
   const refresh = () => {
@@ -319,7 +319,7 @@ function buildPopup(ctx: Ctx, copy: SettingsPlatformCopy): HTMLElement[] {
 async function buildAutostart(ctx: Ctx): Promise<HTMLElement> {
   const g = group(
     "后台常驻",
-    "常驻后托盘会有图标，一眼看得出程序在不在跑；快捷键触发时复用这个进程，省掉冷启动，弹窗几乎瞬间出来。",
+    "保留托盘图标，快捷键可直接唤起浮窗。",
   );
 
   // 平台不支持自启时后端直接返回 Err，这里要能降级成一行说明，不能把整页拖崩

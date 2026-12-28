@@ -1,3 +1,4 @@
+import { icons, applyTheme } from "./lib/icons";
 /**
  * 设置窗口的外壳：标签页切换 + 各页挂载 + 配置的单一副本。
  *
@@ -39,29 +40,41 @@ const pane = el<HTMLDivElement>("pane");
 const tabs = el<HTMLDivElement>("tabs");
 
 let current: PageId = "general";
+let navigation = 0;
 let ctx: Ctx;
 
 async function show(page: PageId) {
   // 切页之前必须落盘：保存是防抖的（250ms），用户改完一个字段立刻点别的标签，
   // 那次改动还在定时器里。不 flush 就直接丢了。
+  const mine = ++navigation;
   if (ctx) await ctx.flush();
+  if (mine !== navigation) return;
+  const changed = page !== current;
   current = page;
+  el("heading").textContent = { general: "通用设置", providers: "模型供应商", prompts: "翻译风格", about: "关于" }[page];
   for (const t of tabs.querySelectorAll<HTMLElement>(".tab")) {
+    t.setAttribute("aria-current", t.dataset.page === page ? "page" : "false");
     t.classList.toggle("current", t.dataset.page === page);
   }
-  pane.replaceChildren();
-  await PAGES[page](pane, ctx);
-  pane.scrollTop = 0;
+  // Keep the previous page visible while asynchronous providers/fonts load.
+  const body = document.createElement("div");
+  const scroll = changed ? 0 : pane.scrollTop;
+  await PAGES[page](body, ctx);
+  if (mine !== navigation) return;
+  if (changed || !pane.firstChild) body.classList.add("page-enter");
+  pane.replaceChildren(body);
+  pane.scrollTop = scroll;
 }
 
 async function boot() {
+  icons();
   const [config, css, os] = await Promise.all([
     api.loadConfig(),
     api.themeCss(window.matchMedia("(prefers-color-scheme: dark)").matches),
     // 取不到就当 linux —— 这只影响几句说明文案，不值得为它拦住整个界面
     api.platform().catch(() => "linux"),
   ]);
-  el<HTMLStyleElement>("theme").textContent = css;
+  applyTheme(el<HTMLStyleElement>("theme"), css);
 
   ctx = createCtx(config, os, el("status"), el("theme"), () => void show(current));
 
@@ -77,7 +90,7 @@ async function boot() {
   });
 
   document.addEventListener("keydown", async (e) => {
-    if (e.key === "Escape") {
+    if (!e.isComposing && e.key === "Escape") {
       await ctx.flush();
       await win.close();
     }

@@ -1,0 +1,11 @@
+[package]
+name = "seltrans-brand"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license-file = "../../LICENSE"
+
+[workspace]
+
+[dependencies]
+resvg = { version = "=0.48.1", default-features = false }

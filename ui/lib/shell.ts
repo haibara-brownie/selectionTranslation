@@ -1,3 +1,4 @@
+import { applyTheme } from "./icons";
 /**
  * 设置页各页共用的东西：配置的读写与落盘、状态栏、对话框。
  *
@@ -33,12 +34,18 @@ export function createCtx(
   rerender: () => void,
 ): Ctx {
   let timer: number | undefined;
+  let dirty = false;
+  let statusTimer = 0;
   let pending: Promise<void> = Promise.resolve();
 
   const doSave = async () => {
+    if (!dirty) return;
+    dirty = false;
     try {
       await api.saveConfig(ctx.config);
+      if (!dirty && (!statusEl.textContent || statusEl.classList.contains("error"))) ctx.status("已保存");
     } catch (e) {
+      dirty = true;
       ctx.status(String(e), "error");
     }
   };
@@ -47,10 +54,11 @@ export function createCtx(
     config,
     os,
     save() {
+      dirty = true;
       // 防抖：拖滑块、连打字的时候别每次都写盘
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
-        pending = doSave();
+        pending = pending.then(doSave);
       }, 250);
     },
     async flush() {
@@ -59,12 +67,13 @@ export function createCtx(
       await doSave();
     },
     status(text, kind = "info") {
+      clearTimeout(statusTimer);
       statusEl.textContent = text;
       statusEl.classList.toggle("error", kind === "error");
       if (kind === "info" && text) {
         // 普通提示过几秒自己消失，错误留着
         const mine = text;
-        window.setTimeout(() => {
+        statusTimer = window.setTimeout(() => {
           if (statusEl.textContent === mine) statusEl.textContent = "";
         }, 3000);
       }
@@ -76,7 +85,7 @@ export function createCtx(
       // 之后彻底对不上号）。所以刷新前先 flush，Rust 再读盘读到的才是刚改的值。
       await ctx.flush();
       const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-      themeEl.textContent = await api.themeCss(dark);
+      applyTheme(themeEl, await api.themeCss(dark));
     },
     rerender,
   };
@@ -100,7 +109,7 @@ const modalStack: ((value: null) => void)[] = [];
 document.addEventListener(
   "keydown",
   (e) => {
-    if (e.key !== "Escape" || modalStack.length === 0) return;
+    if (e.isComposing || e.key !== "Escape" || modalStack.length === 0 || document.querySelector(".dd-trigger[aria-expanded=true]")) return;
     e.preventDefault();
     e.stopPropagation(); // 别让设置窗口的 Esc-关窗口也跟着触发
     modalStack[modalStack.length - 1]!(null);
@@ -119,10 +128,13 @@ export function modal<T>(
   opts: { okLabel?: string; onOk?: () => ModalResult<T>; wide?: boolean } = {},
 ): Promise<ModalResult<T>> {
   return new Promise((resolve) => {
+    const previous = document.activeElement;
+    const behind = Array.from(document.querySelectorAll<HTMLElement>(".modal-backdrop")).at(-1) ?? document.querySelector<HTMLElement>(".shell")!;
+    behind.inert = true;
     const body = h("div", { class: "modal-body" });
     const box = h(
       "div",
-      { class: opts.wide ? "modal wide" : "modal" },
+      { class: opts.wide ? "modal wide" : "modal", role: "dialog", "aria-modal": "true", "aria-label": title },
       h("div", { class: "modal-head" }, title),
       body,
     );
@@ -134,7 +146,15 @@ export function modal<T>(
       settled = true;
       const i = modalStack.indexOf(cancel);
       if (i >= 0) modalStack.splice(i, 1);
-      backdrop.remove();
+      // Retire the backdrop only. Sensitive fields disappear synchronously.
+      box.remove();
+      backdrop.className = "modal-exit";
+      backdrop.inert = true;
+      backdrop.parentElement?.prepend(backdrop);
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) backdrop.remove();
+      else window.setTimeout(() => backdrop.remove(), 100);
+      behind.inert = false;
+      if (previous instanceof HTMLElement) previous.focus();
       resolve(value);
     };
     const cancel = () => done(null);
@@ -158,9 +178,10 @@ export function modal<T>(
       box.append(h("div", { class: "modal-foot" }, cancelBtn, ok));
     }
 
+    document.querySelectorAll(".modal-exit").forEach(n => n.remove());
     document.getElementById("modal-root")!.append(backdrop);
     // 让第一个输入框拿到焦点
-    body.querySelector<HTMLElement>("input, textarea, select")?.focus();
+    box.querySelector<HTMLElement>("input, textarea, button:not(:disabled)")?.focus();
   });
 }
 

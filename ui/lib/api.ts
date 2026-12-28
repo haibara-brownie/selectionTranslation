@@ -20,6 +20,8 @@ export type Provider = {
   apiKey: string;
   model: string;
   models: string[];
+  visibleModels: string[] | null;
+  manualModels: string[];
   extraBody: string;
 };
 

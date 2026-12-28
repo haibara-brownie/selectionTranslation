@@ -148,10 +148,7 @@ fn precheck(p: &Provider) -> Result<(), String> {
     if p.base_url.trim().is_empty() {
         return Err("这个供应商还没填 base_url，请到设置里补上".into());
     }
-    if p.model.trim().is_empty() {
-        return Err("还没选模型，请到设置里点「拉取模型」挑一个".into());
-    }
-    Ok(())
+    p.validate_model()
 }
 
 /// 从一行 SSE `data:` 里抽出增量文本。返回 Err 表示服务端回了 error 事件。
@@ -269,16 +266,11 @@ pub async fn stream_translate(
         return;
     }
 
-    // 这里是排查"模型说没收到内容"最关键的一条日志：记录真正发出去的用户消息
     logging::info(&format!(
-        "发起翻译 | 供应商={} kind={} 模型={} 端点={} | system={} 字符 | user={} 字符 | user 预览: {}",
-        p.name,
+        "发起翻译 | kind={} | system={} 字符 | user={} 字符",
         p.kind,
-        p.model,
-        endpoint(&p),
         system.chars().count(),
-        user.chars().count(),
-        logging::preview(&user)
+        user.chars().count()
     ));
 
     if logging::is_blank(&user) {
@@ -294,7 +286,7 @@ pub async fn stream_translate(
     let resp = match req.send().await {
         Ok(r) => r,
         Err(e) => {
-            let msg = format!("请求发不出去：{e}");
+            let msg = format!("请求发不出去：{}", e.without_url());
             logging::error(&msg);
             let _ = tx.send(Event::Error(msg)).await;
             return;
@@ -304,7 +296,7 @@ pub async fn stream_translate(
     if !resp.status().is_success() {
         let status = resp.status();
         let text = resp.text().await.unwrap_or_default();
-        logging::error(&format!("HTTP {status} | 响应体：{}", truncate(&text, 600)));
+        logging::error(&format!("HTTP {status}"));
         let _ = tx
             .send(Event::Error(format!(
                 "HTTP {status}\n{}",
@@ -331,7 +323,7 @@ pub async fn stream_translate(
             match &ev {
                 Event::Delta(text) => total_chars += text.chars().count(),
                 Event::Done => logging::info(&format!("翻译完成，共 {total_chars} 字符")),
-                Event::Error(e) => logging::error(&format!("服务端返回 error 事件：{e}")),
+                Event::Error(_) => logging::error("服务端返回 error 事件"),
             }
             if tx.send(ev).await.is_err() {
                 logging::info("窗口已关闭，中止流式接收");

@@ -141,7 +141,9 @@ export function enhanceSelect(select: HTMLSelectElement): void {
     trigger.classList.toggle("empty", select.options.length === 0);
     if (select.options.length === 0) label.textContent = "无可选项";
     trigger.disabled = select.disabled || select.options.length === 0;
-    trigger.title = select.title || label.textContent || "";
+    const name = select.getAttribute("aria-label") ?? "";
+    trigger.setAttribute("aria-label", [name, label.textContent].filter(Boolean).join(" · "));
+    trigger.title = select.title || name || label.textContent || "";
   };
 
   const setActive = (i: number) => {
@@ -200,8 +202,10 @@ export function enhanceSelect(select: HTMLSelectElement): void {
   const toggle = () => (list.hidden ? open() : close());
 
   trigger.addEventListener("click", toggle);
+  trigger.addEventListener("blur", () => { if (!list.hidden) close(); });
 
   trigger.addEventListener("keydown", (e) => {
+    if (e.isComposing) return;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();
       if (list.hidden) return open();

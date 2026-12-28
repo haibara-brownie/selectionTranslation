@@ -93,13 +93,20 @@ impl UiState {
                 .map(|p| ProviderOption {
                     id: p.id.clone(),
                     name: p.name.clone(),
-                    model: p.model.clone(),
-                    models: p.models.clone(),
+                    model: if p.permits(&p.model) {
+                        p.model.clone()
+                    } else {
+                        String::new()
+                    },
+                    models: p.visible(),
                 })
                 .collect(),
-            active_provider: cfg.active_provider.clone(),
+            active_provider: cfg
+                .active_provider()
+                .map(|p| p.id.clone())
+                .unwrap_or_default(),
             target_lang: cfg.target_lang.clone(),
-            configured: !cfg.providers.is_empty(),
+            configured: cfg.active_provider().is_some(),
             onboarding: !cfg.onboarded,
             hotkeys: crate::hotkey::current(),
             os: std::env::consts::OS.to_string(),

@@ -1,3 +1,4 @@
+import { brandImage } from "./icons";
 /**
  * 新手引导引擎：一串带箭头的气泡，逐个指向界面上的真实控件。
  *
@@ -180,6 +181,7 @@ async function render(i: number, revisit = false) {
       <button class="tour-skip" type="button">跳过</button>
       <button class="tour-next" type="button">${step.nextLabel ?? "下一步"}</button>
     </div>`;
+  if (!target) bubble.querySelector("h3")?.prepend(brandImage(44));
   document.body.append(bubble);
 
   if (target) {

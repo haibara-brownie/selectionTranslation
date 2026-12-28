@@ -71,7 +71,7 @@ export function comboRow(
   current: string,
   onChange: (value: string) => void,
 ): HTMLDivElement {
-  const select = h("select", {});
+  const select = h("select", { "aria-label": title });
   for (const [value, label] of options) {
     const o = h("option", { value }, label);
     if (value === current) o.selected = true;
@@ -102,6 +102,7 @@ export function searchComboRow(
   onChange: (value: string) => void,
 ): HTMLDivElement {
   const input = h("input", {
+    "aria-label": title,
     class: "combo-input",
     type: "text",
     role: "combobox",
@@ -191,6 +192,7 @@ export function entryRow(
   opts: { password?: boolean; placeholder?: string; subtitle?: string } = {},
 ): HTMLDivElement {
   const input = h("input", {
+    "aria-label": title,
     class: "entry",
     type: opts.password ? "password" : "text",
     spellcheck: "false",
@@ -211,7 +213,7 @@ export function textAreaRow(
   subtitle?: string,
   rows = 10,
 ): HTMLDivElement {
-  const area = h("textarea", { class: "textarea", spellcheck: "false", rows: String(rows) });
+  const area = h("textarea", { class: "textarea", "aria-label": title, spellcheck: "false", rows: String(rows) });
   area.value = value;
   area.addEventListener("change", () => onChange(area.value));
   const box = h("div", { class: "row row-block" });
@@ -228,7 +230,7 @@ export function switchRow(
   on: boolean,
   onChange: (on: boolean) => void,
 ): HTMLDivElement {
-  const input = h("input", { type: "checkbox", class: "switch" });
+  const input = h("input", { type: "checkbox", class: "switch", "aria-label": title });
   input.checked = on;
   input.addEventListener("change", () => onChange(input.checked));
   const [row, tail] = rowShell(title, subtitle);

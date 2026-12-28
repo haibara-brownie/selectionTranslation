@@ -1,416 +1,142 @@
-/* 弹窗样式。
- *
- * 配色变量（--ctp-*）和字体分档（--st-font）都是 Rust 在运行时注入 <style id="theme"> 的，
- * 见 seltrans_core::palette / typography。这里只用变量，不写死任何色值 ——
- * 写死一个，切主题时就会有一处对不上。
- */
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+/* Rust supplies the active Catppuccin palette and script-specific font families.
+   Blend the active theme into a quieter paper surface with a jade accent. */
+:root {
+  --settle: cubic-bezier(.2,.78,.26,1);
+  --paper: color-mix(in srgb, var(--ctp-base) 18%, white);
+  --wash: color-mix(in srgb, var(--ctp-base) 50%, #f4faf8);
+  --ink: #172b2a;
+  --quiet: #506764;
+  --line: #dce6e4;
+  --accent: #087366;
+  --contrast: white;
+  --warning: #a33734;
+  --shade: #0d2e291c;
 }
-
-html,
+:root[data-dark] {
+  --paper: color-mix(in srgb, var(--ctp-base) 70%, #0d1c1c);
+  --wash: color-mix(in srgb, var(--ctp-surface0) 46%, var(--paper));
+  --ink: #edf6f6;
+  --quiet: #b0c1c7;
+  --line: color-mix(in srgb, var(--ctp-surface2) 65%, var(--paper));
+  --accent: #79dfc4;
+  --contrast: #102825;
+  --warning: #ffaaa3;
+  --shade: #0004;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; font: 14px/1.5 var(--st-font, system-ui, sans-serif); color: var(--ink); user-select: none; -webkit-user-select: none; }
 body {
-  height: 100%;
-  margin: 0;
-  /* 窗口是无边框透明的，圆角要靠这里露出来 */
-  background: transparent;
-  color-scheme: inherit;
-  font-family: var(--st-font, system-ui, sans-serif);
-  font-size: 14px;
-  color: var(--ctp-text);
-  /* 弹窗是临时窗口，选中文字只该发生在原文/译文里 */
-  user-select: none;
-  -webkit-user-select: none;
+  --tint: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  --ctp-text: var(--ink);
+  --ctp-subtext0: var(--quiet);
+  --ctp-overlay1: var(--quiet);
+  --ctp-overlay0: var(--quiet);
+  --ctp-blue: var(--accent);
+  --ctp-red: var(--warning);
 }
+button, textarea, input { font: inherit; color: inherit; }
+button { display: inline-flex; align-items: center; justify-content: center; border: 0; gap: 6px; background: none; padding: 0; cursor: pointer; border-radius: 7px; transition: background-color .14s, color .14s; }
+button:disabled { cursor: default; opacity: .55; }
+button:not(:disabled):active { transform: translateY(1px); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+::selection { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+svg { display: block; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; pointer-events: none; }
+.shell { position: relative; display: flex; flex-direction: column; height: 100%; overflow: hidden; border: 1px solid var(--line); border-radius: 15px; background: var(--paper); }
+html.opaque, html.opaque body { background: var(--paper); }
+html.opaque .shell { border: none; border-radius: 0; }
+.topbar, .section-head, .statusbar, .identity { display: flex; align-items: center; flex: none; }
+.topbar { gap: 4px; min-height: 54px; padding: 0 14px 0 21px; }
+.topbar strong { font-weight: 650; letter-spacing: .03em; }
+.spacer { flex: 1; align-self: stretch; }
+.brand { position: relative; display: block; width: 26px; height: 26px; flex: none; margin-right: 6px; pointer-events: none; }
+.brand-art { display: block; flex: none; pointer-events: none; }
+.brand .brand-art { position: absolute; inset: 0; width: 100%; height: 100%; }
+.icon-btn { width: 31px; height: 31px; color: var(--quiet); }
+.icon-btn:hover, .section-head button:enabled:hover { color: var(--accent); background: var(--tint); }
+.icon-btn.danger:hover { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.icon-btn[aria-pressed=true] { color: var(--accent); background: var(--tint); }
+.icon-btn[aria-pressed=true] svg { transform: rotate(35deg); }
+.content, .original, .result { display: flex; flex-direction: column; min-height: 0; }
+.content { flex: 1; }
+.original { background: var(--wash); padding: 11px 15px 13px; margin: 0 15px; flex: 0 0 39%; border-radius: 11px; }
+.original:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.section-head { gap: 8px; min-height: 28px; font-size: 13px; color: var(--quiet); }
+.section-head label { font-weight: 600; }
+.section-head button { padding: 5px 7px; font-size: 12px; }
+.section-head button:last-child { margin-right: -6px; }
+.section-head button svg { width: 15px; height: 15px; }
+#src-count { font-size: 12px; font-variant-numeric: tabular-nums; }
+#src-count:not(:empty)::before { content: "·"; padding-right: 8px; }
+#source, .output, #notice { display: block; flex: 1; min-height: 0; width: 100%; background: none; border: none; resize: none; padding: 0 4px 0 0; margin: 6px 0 0; overflow: auto; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+#source { font-size: 15px; line-height: 1.58; outline: 0; }
+#source::placeholder, .output:empty::before { color: var(--quiet); opacity: .86; }
+.result { flex: 1; padding: 15px 26px 10px 30px; }
+.result .section-head { color: var(--accent); gap: 2px; }
+.result .dd { max-width: 60%; }
+.result .dd .dd-trigger { border: none; font-size: 14px; font-weight: 650; color: var(--accent); background: none; }
+#copy { color: var(--quiet); }
+.output { margin-top: 8px; font-size: 19px; font-weight: 500; letter-spacing: .012em; line-height: 1.75; white-space: pre-wrap; }
+.output:empty::before { content: "译文将显示在这里"; font: 14px/1.6 var(--st-font, system-ui); }
+.output.error { color: var(--warning); font-size: 15px; }
+#notice { line-height: 1.65; }
+#notice strong { font-size: 16px; }
+#notice p { margin: 6px 0; color: var(--quiet); }
+.statusbar { gap: 6px; border-top: 1px solid var(--line); padding: 12px 20px; min-height: 56px; font-size: 13px; }
+.chip { display: flex; min-width: 0; max-width: 43%; }
+.chip + .chip { border-left: 1px solid var(--line); padding-left: 6px; }
+.chip .dd-trigger { border: 0; background: none; color: var(--quiet); padding: 6px 8px; }
+#retranslate { flex: none; padding: 8px 17px; font-size: 14px; color: var(--contrast); background: var(--accent); font-weight: 600; flex-direction: row-reverse; gap: 10px; border-radius: 9px; }
+#retranslate:hover { filter: brightness(1.09); }
+.status:empty { display: none; }
+.popup .status, .settings .status { position: absolute; bottom: 68px; left: 50%; transform: translateX(-50%); max-width: 90%; width: max-content; border-radius: 9px; padding: 8px 14px; background: var(--ink); color: var(--paper); font-size: 13px; overflow-wrap: anywhere; box-shadow: 0 4px 18px var(--shade); pointer-events: none; }
+.status.error { background: var(--warning); color: var(--paper); }
+.spinner { width: 13px; height: 13px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* No fill after settling. The WebView can discard the compositing layers. */
+.shell.enter { animation: popup-in 180ms var(--settle); }
+@keyframes popup-in { from { opacity:.54; transform:translateY(6px) scale(.992); } }
+.leaving .shell { animation: popup-out 90ms ease-in forwards; pointer-events:none; }
+@keyframes popup-out { to { opacity:0; transform:translateY(4px) scale(.994); } }
+.brand .back-card { animation: rear-settle 310ms var(--settle); }
+.brand .front-card { animation: front-settle 370ms var(--settle); }
+@keyframes rear-settle { from { transform:translate(-3px,-2px) rotate(-9deg); opacity:.6; } }
+@keyframes front-settle { from { transform:translate(4px,3px) rotate(10deg); opacity:.5; } }
+.result-in, #notice:not([hidden]) { animation: reveal 175ms var(--settle); }
+@keyframes reveal { from { opacity:.3; transform:translateY(4px); } }
+.typing::after { content:""; display:inline-block; width:2px; height:.95em; margin-inline-start:3px; vertical-align:-.12em; background:var(--accent); }
+#pin svg { transition:transform 190ms var(--settle); }
+#copy.copied svg { animation: confirm-copy 270ms var(--settle); }
+@keyframes confirm-copy { 35% {transform:translateY(-2px) scale(1.18);color:var(--accent)} }
+.status:not(:empty) { animation: toast-in 160ms var(--settle); }
+@keyframes toast-in { from {opacity:.2;transform:translate(-50%,5px);} }
+.skeleton { animation: reveal 140ms var(--settle); }
 
-.shell {
-  /* 定位上下文 */
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  background: var(--ctp-base);
-  border: 1px solid var(--ctp-surface0);
-  border-radius: 14px;
-  overflow: hidden;
+.skeleton-line { width: 95%; height: 11px; margin: 9px 0 15px; border-radius: 5px; background: var(--line); animation: pulse 1.3s ease infinite alternate; }
+.skeleton-line:nth-child(2) { width: 76%; }
+.skeleton-line:last-child { width: 47%; }
+@keyframes pulse { to { opacity: .45; } }
+@media (max-width: 410px), (max-height: 370px) {
+  .popup .topbar { min-height: 40px; padding: 0 7px 0 12px; gap: 2px; }
+  .popup .brand { width: 22px; height: 22px; }
+  .original { padding: 4px 10px 6px; margin: 0 6px; }
+  .result { padding: 4px 16px 5px; }
+  .section-head { min-height: 24px; }
+  #source, .output, #notice { margin-top: 0; line-height: 1.5; }
+  .output { font-size: 16px; }
+  .popup .statusbar { padding: 6px; min-height: 40px; gap: 2px; }
+  .chip .dd-trigger { padding: 4px; gap: 3px; font-size: 12px; }
+  #retranslate { padding: 5px 10px; }
+  #retranslate svg { display: none; }
 }
-
-/* macOS 上窗口没法做成透明的（要私有 API，见 windows.rs 的注释），
-   Rust 侧会在 <html> 上挂 .opaque。这时候不能画圆角 —— 窗口本身是方的，
-   圆角只会让四角露出白方块。方角 + 不透明底，干净收场。 */
-html.opaque,
-html.opaque body {
-  background: var(--ctp-base);
+@media (max-width: 320px) {
+  #src-count { display: none; }
+  .chip + .chip { padding-left: 2px; }
+  .result .dd { max-width: 48%; }
+  #copy { font-size: 0; gap: 0; }
 }
-
-html.opaque .shell {
-  border: none;
-  border-radius: 0;
-}
-
-/* ---------- 顶栏 ---------- */
-
-.topbar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  background: var(--ctp-mantle);
-  /* 不画分隔线 —— GTK 版当初那条线就是被嫌"不协调"去掉的，底色差已经够分区了 */
-}
-
-.spacer {
-  flex: 1;
-}
-
-.icon-btn {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ctp-subtext0);
-  font-size: 15px;
-  line-height: 1;
-  cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-
-.icon-btn:hover {
-  background: var(--ctp-surface0);
-  color: var(--ctp-text);
-}
-
-.icon-btn:active {
-  background: var(--ctp-surface1);
-}
-
-.icon-btn.danger:hover {
-  background: var(--ctp-red);
-  color: var(--ctp-base);
-}
-
-/* ---------- 下拉 ---------- */
-
-/* 弹窗顶栏的「翻译风格」和底栏的「模型」都是自绘下拉（见 lib/dropdown.ts），
-   通用长相在 dropdown.css，这里只调这两处的尺寸。
-   原来那套 `.select-wrap::after` 画箭头 + `.chip select` 的写法已经删掉 ——
-   自绘触发器自带箭头，留着会画出两个。 */
-
-.chip .dd-trigger {
-  max-width: 260px;
-  padding: 5px 12px;
-  border-radius: 9px;
-  background: var(--ctp-surface0);
-}
-
-.chip .dd-trigger:hover:not(:disabled) {
-  background: var(--ctp-surface1);
-}
-
-/* ---------- 正文 ---------- */
-
-.content {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 0;
-  padding: 4px 14px 10px;
-}
-
-.section-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 8px 2px 4px;
-}
-
-.section-title {
-  color: var(--ctp-subtext0);
-  font-size: 0.85em;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-}
-
-.count {
-  margin-left: auto;
-  color: var(--ctp-overlay1);
-  font-size: 0.82em;
-}
-
-.card {
-  /* 定位上下文：切风格/供应商时旧译文的残影要浮在这里淡出（见 .output-ghost） */
-  position: relative;
-  display: flex;
-  min-height: 62px;
-  border: 1px solid var(--ctp-surface1);
-  border-radius: 12px;
-  background: var(--ctp-surface0);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
-}
-
-.card.grow {
-  flex: 1;
-  min-height: 0;
-}
-
-.card:focus-within {
-  border-color: var(--ctp-blue);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ctp-blue) 35%, transparent);
-}
-
-#source,
-.output {
-  flex: 1;
-  min-height: 0;
-  padding: 10px 12px;
-  overflow-y: auto;
-  font-family: inherit;
-  font-size: inherit;
-  line-height: 1.6;
-  color: var(--ctp-text);
-  /* 这两块是内容区，允许选中 */
-  user-select: text;
-  -webkit-user-select: text;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-#source {
-  border: none;
-  background: transparent;
-  resize: none;
-  outline: none;
-}
-
-#source::placeholder {
-  color: var(--ctp-overlay0);
-}
-
-.output:empty::before {
-  content: "译文会出现在这里";
-  color: var(--ctp-overlay0);
-}
-
-.output.error {
-  color: var(--ctp-red);
-}
-
-/* 光标：流式输出时跟在末尾闪烁，让人知道还在写。
- *
- * 要等**真有文字了**才画（.typing 由第一个分片加上）。只看 .streaming 的话，
- * 等首个 token 的那几秒里光标会和骨架屏一起出现，两个占位叠着，看着像出了错。 */
-.output.streaming.typing::after {
-  content: "";
-  display: inline-block;
-  width: 2px;
-  height: 1.05em;
-  margin-left: 2px;
-  vertical-align: text-bottom;
-  background: var(--ctp-blue);
-  animation: blink 1s step-end infinite;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-/* ---------- 底栏 ---------- */
-
-.statusbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 14px 12px;
-}
-
-.status {
-  margin-left: auto;
-  overflow: hidden;
-  color: var(--ctp-overlay1);
-  font-size: 0.88em;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.status.error {
-  color: var(--ctp-red);
-}
-
-/* ---------- 转圈 ---------- */
-
-.spinner {
-  width: 12px;
-  height: 12px;
-  border: 2px solid color-mix(in srgb, var(--ctp-blue) 30%, transparent);
-  border-top-color: var(--ctp-blue);
-  border-radius: 50%;
-  animation: spin 700ms linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* ---------- 滚动条 ---------- */
-
-::-webkit-scrollbar {
-  width: 10px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: 6px;
-  background: var(--ctp-surface2);
-  background-clip: content-box;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--ctp-overlay0);
-  background-clip: content-box;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* ---------- 动效 ---------- */
-
-/* 进场 / 退场。
- *
- * mac 上窗口是不透明的（要圆角只能保留系统标题栏，见 windows.rs），所以动画只能做在
- * 网页内容上，不能靠窗口透明度——那条路在另两家能用，在 mac 上做不到，三家就不一致了。
- * 统一在 .shell 上做，三个平台看到的是同一段动画。 */
-@keyframes shell-in {
-  from {
-    opacity: 0;
-    transform: translateY(-6px) scale(0.985);
-  }
-}
-
-@keyframes shell-out {
-  to {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.99);
-  }
-}
-
-.shell.enter {
-  animation: shell-in 150ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
-}
-
-html.leaving .shell {
-  animation: shell-out 110ms ease-in both;
-}
-
-/* 流式分片渐现。
- *
- * **起始透明度刻意不是 0。** 划词翻译最忌讳首字变慢，从 0 起等于让第一个 token 晚
- * 一百多毫秒才看得见；0.15 起步既有"正在写"的观感，又不会把字藏起来。 */
-@keyframes chunk-in {
-  from {
-    opacity: 0.15;
-    transform: translateY(1px);
-  }
-}
-
-.output .chunk {
-  animation: chunk-in 120ms ease-out both;
-}
-
-/* 骨架屏：等首个 token 的那几百毫秒不该是一片空白 */
-.skeleton {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding-top: 3px;
-}
-
-.skeleton-line {
-  height: 11px;
-  border-radius: 6px;
-  background: linear-gradient(
-    90deg,
-    var(--ctp-surface1) 25%,
-    var(--ctp-surface2) 37%,
-    var(--ctp-surface1) 63%
-  );
-  background-size: 280% 100%;
-  animation: skeleton-sweep 1.3s ease-in-out infinite;
-}
-
-.skeleton-line:nth-child(2) {
-  width: 88%;
-  animation-delay: 90ms;
-}
-
-.skeleton-line:nth-child(3) {
-  width: 62%;
-  animation-delay: 180ms;
-}
-
-@keyframes skeleton-sweep {
-  from {
-    background-position: 140% 0;
-  }
-  to {
-    background-position: -40% 0;
-  }
-}
-
-/* 切风格 / 供应商时的交叉淡出。
- *
- * 新一轮翻译要立刻腾空输出区去接分片，旧译文没法留在原地慢慢淡。所以把它拓一份浮在
- * 卡片里淡出：真正的输出区当场就空了，不会和新到的分片抢位置，也就没有竞态。 */
-.output-ghost {
-  position: absolute;
-  inset: 0;
-  padding: 10px 12px;
-  overflow: hidden;
-  color: var(--ctp-text);
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  pointer-events: none;
-  animation: ghost-out 200ms ease both;
-}
-
-@keyframes ghost-out {
-  to {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-}
-
-/* 系统里关掉了动效就别硬演。留 1ms 而不是 none，是为了 animationend 照样会触发——
-   残影的清理挂在那个事件上。 */
-@media (prefers-reduced-motion: reduce) {
-  .shell.enter,
-  html.leaving .shell,
-  .output .chunk,
-  .skeleton-line,
-  .output-ghost {
-    animation-duration: 1ms !important;
-    animation-iteration-count: 1 !important;
-  }
-}
+@media (prefers-reduced-motion: reduce) { .leaving .shell { opacity:0; } }

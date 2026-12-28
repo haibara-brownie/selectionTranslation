@@ -57,13 +57,18 @@ pub async fn grab_selection() -> Result<String, String> {
 pub async fn translate(
     text: String,
     prompt_id: Option<String>,
+    target_lang: Option<String>,
+    provider_id: String,
+    model: String,
     on_event: Channel<UiEvent>,
 ) -> Result<(), String> {
-    let cfg = Config::load();
+    let mut cfg = Config::load();
+    // Per-request override only. Do not overwrite the defaults in an open settings window.
+    if let Some(lang) = target_lang {
+        cfg.target_lang = lang;
+    }
 
-    let Some(provider) = cfg.active_provider().cloned() else {
-        return Err("还没有配置任何模型供应商，先去设置里加一个".into());
-    };
+    let provider = cfg.requested_provider(&provider_id, &model)?.clone();
     let prompt = match prompt_id.as_deref() {
         Some(id) => cfg.prompt_by_id(id).or_else(|| cfg.active_prompt()),
         None => cfg.active_prompt(),
@@ -108,11 +113,22 @@ pub fn set_active_prompt(id: String) -> Result<(), String> {
 #[tauri::command]
 pub fn set_active_model(provider_id: String, model: String) -> Result<(), String> {
     let mut cfg = Config::load();
+    if !cfg
+        .active_provider()
+        .is_some_and(|p| p.id == provider_id && p.permits(&model))
+    {
+        return Err("供应商已改变或模型不可见，请重新打开浮窗。".into());
+    }
     let Some(p) = cfg.providers.iter_mut().find(|p| p.id == provider_id) else {
         return Err(format!("没有这个供应商：{provider_id}"));
     };
+    if !p.model.is_empty() && !p.models.contains(&p.model) && !p.manual_models.contains(&p.model) {
+        p.manual_models.push(p.model.clone());
+    }
     p.model = model;
-    cfg.save().map_err(|e| format!("配置写入失败：{e}"))
+    cfg.save().map_err(|e| format!("配置写入失败：{e}"))?;
+    crate::tray::refresh_now();
+    Ok(())
 }
 
 /// 关掉首次使用提示（用户点了「我会用」）。

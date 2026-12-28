@@ -6,7 +6,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "test": "node --test ui/settings/platform-copy.test.mjs",
+    "icons": "cargo run --locked --release --manifest-path tools/brand/Cargo.toml --target-dir target/brand --",
+    "icons:check": "pnpm icons --check",
+    "test": "node --test ui/settings/platform-copy.test.mjs ui/settings/models.test.mjs",
     "build": "pnpm test && tsc --noEmit && vite build",
     "tauri": "tauri"
   },

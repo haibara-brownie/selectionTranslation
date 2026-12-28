@@ -35,8 +35,8 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
 
   const g = group(
     "提示词",
-    "决定翻译的风格。弹窗顶部可以随时切换，切换后会立刻用新风格重译。" +
-      `正文里的 ${PLACEHOLDER} 会在发请求前被替换成「通用」页设置的目标语言。`,
+    "在浮窗底部切换提示词。" +
+      `正文里的 ${PLACEHOLDER} 代表本次选择的目标语言。`,
   );
 
   // 顶部操作条。dom.ts 的 group() 没有 header suffix 这种东西（libadwaita 有），

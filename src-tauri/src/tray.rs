@@ -43,20 +43,9 @@ use seltrans_core::logging;
 
 use crate::windows::{self, TranslateRequest};
 
-/// 内置图标的矢量源。三份各有各的用途，别互相替代：
-///
-/// | 文件 | 谁用 | 为什么不能共用 |
-/// |---|---|---|
-/// | `xyz.brownie.SelectionTranslation.svg` | Linux 托盘 48/64 档、以及打包出的各种 PNG | 按 128 设计，细节最全 |
-/// | `tray-small.svg` | Linux 托盘 22/32 档 | 应用图标缩到 22px 时每个字形只剩约 4 像素，必糊 |
-/// | `tray-mono.svg` | macOS 菜单栏 | 模板图标只认 alpha，彩色图压成单色会丢层级 |
-/// 三份都对两个平台可见（而不是各自 cfg 到自己那边），是为了让**测试能覆盖到全部三份**
-/// —— 测试跑在 mac 上，而 `SMALL` 只有 Linux 构建会用；分别 cfg 的话它就成了一段只能
-/// 盲改的资源。非 Linux 构建下用不到的那两个标记为允许未使用。
+/// Always render the optically simplified cards in the tray. Even a 64px
+/// pixmap can appear at 16 logical pixels on a scaled display.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-// 每个平台只用得到其中一部分（Linux 用 APP + SMALL，mac 用 MONO），但三份都要对两个
-// 平台可见 —— 只有这样测试才能覆盖到全部三份。所以整体允许未使用，而不是逐个 cfg：
-// 逐个 cfg 的话，Linux 专属的 SMALL 就成了一段谁也验不了的资源。
 #[allow(dead_code)]
 mod icons {
     pub const APP: &[u8] = include_bytes!("../../data/xyz.brownie.SelectionTranslation.svg");
@@ -72,23 +61,7 @@ mod icons {
 /// 一段只能盲改的代码。
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn rasterize(svg: &[u8], size: u32) -> Option<Vec<u8>> {
-    use resvg::tiny_skia;
-
-    let opt = resvg::usvg::Options::default();
-    let tree = match resvg::usvg::Tree::from_data(svg, &opt) {
-        Ok(t) => t,
-        Err(e) => {
-            logging::error(&format!("内置托盘图标解析失败：{e}"));
-            return None;
-        }
-    };
-    let mut pixmap = tiny_skia::Pixmap::new(size, size)?;
-    let scale = tiny_skia::Transform::from_scale(
-        size as f32 / tree.size().width(),
-        size as f32 / tree.size().height(),
-    );
-    resvg::render(&tree, scale, &mut pixmap.as_mut());
-
+    let pixmap = crate::icon_render::render(svg, size, 0.)?;
     let mut rgba = Vec::with_capacity((size * size * 4) as usize);
     for px in pixmap.pixels() {
         let c = px.demultiply();
@@ -165,6 +138,7 @@ impl Snapshot {
                 .map(|p| p.name.clone())
                 .unwrap_or_else(|| "未配置供应商".into()),
             model: active
+                .filter(|p| p.permits(&p.model))
                 .map(|p| p.model.clone())
                 .filter(|m| !m.is_empty())
                 .unwrap_or_else(|| "未选模型".into()),
@@ -195,7 +169,7 @@ impl Snapshot {
     /// 悬停提示的正文：当前供应商 / 模型 / 提示词 / 目标语言
     fn tooltip(&self) -> String {
         format!(
-            "{} · {}\n风格：{}　目标语言：{}\n按快捷键翻译选中的文本",
+            "{} · {}\n{} → {}\n左键输入 · 中键划词 · 右键菜单",
             self.provider_name, self.model, self.prompt_label, self.target_lang
         )
     }
@@ -548,7 +522,7 @@ mod imp {
                 .into(),
                 MenuItem::Separator,
                 StandardItem {
-                    label: "打开输入框翻译".into(),
+                    label: "输入翻译…".into(),
                     icon_name: "document-edit-symbolic".into(),
                     activate: Box::new(|t: &mut Self| dispatch(&t.app, Action::Input)),
                     ..Default::default()
@@ -626,21 +600,9 @@ mod imp {
     /// 用 resvg 而不是 GTK 版那样用 GdkPixbuf：这个 crate 里没有 GTK，也不值得为一个
     /// 图标把它拖回来。
     fn render_icons() -> Vec<Icon> {
-        // 面板从这几档里挑最合适的，多给几个免得被拉伸糊掉。
-        //
-        // **22 / 32 用另一套构图**：应用图标是按 128 设计的，缩到 22px 时外层安全边距
-        // 吃掉两侧各 1.4 像素，选区条里那三个字形总共只剩约 12 个物理像素 —— 每字 4 像素，
-        // 「文」必然糊成一团，四角括号退化成噪点。实测确认过。理由见 data/tray-small.svg。
-        [22u32, 32, 48, 64]
-            .iter()
-            .filter_map(|&size| {
-                let svg = if size <= 32 {
-                    super::icons::SMALL
-                } else {
-                    super::icons::APP
-                };
-                render_one(svg, size)
-            })
+        [16u32, 18, 20, 22, 24, 32, 36, 40, 44, 48, 64]
+            .into_iter()
+            .filter_map(|size| render_one(super::icons::SMALL, size))
             .collect()
     }
 
@@ -682,7 +644,7 @@ mod imp {
 
     const TRAY_ID: &str = "seltrans";
 
-    /// Windows 用彩色位图，`icons/32x32.png` 打包时本来就在。
+    /// Windows 位图由 pnpm icons 从 data/tray-small.svg 生成。
     #[cfg(not(target_os = "macos"))]
     const ICON_PNG: &[u8] = include_bytes!("../icons/32x32.png");
 
@@ -706,9 +668,9 @@ mod imp {
         Image::from_bytes(ICON_PNG).map_err(|e| format!("托盘图标解码失败：{e}"))
     }
 
-    /// 菜单栏图标按 22pt 排版，Retina 下要 2 倍像素才不糊
+    /// tray-icon 使用 18pt 高的 NSImage，按 Retina 2x 提供模板。
     #[cfg(target_os = "macos")]
-    const MONO_SIZE: u32 = 44;
+    const MONO_SIZE: u32 = 36;
 
     /// 把单色 SVG 光栅化成不预乘的 RGBA。
     ///
@@ -784,7 +746,7 @@ mod imp {
         let subhead = MenuItem::new(app, s.subhead(), false, None::<&str>).map_err(err)?;
 
         let input =
-            MenuItem::with_id(app, ID_INPUT, "打开输入框翻译", true, None::<&str>).map_err(err)?;
+            MenuItem::with_id(app, ID_INPUT, "输入翻译…", true, None::<&str>).map_err(err)?;
         let translate = MenuItem::with_id(app, ID_TRANSLATE, "翻译选中文本", true, None::<&str>)
             .map_err(err)?;
 
@@ -922,14 +884,7 @@ mod imp {
     }
 }
 
-/// 图标的光栅化。
-///
-/// 为什么值得单测：这三份图**画坏了都只表现成「图标不见了 / 很怪」**，在托盘或菜单栏
-/// 上根本看不出是哪一步出的问题，很难往光栅化上想。而且 `SMALL` 只有 Linux 构建会用，
-/// 没有测试的话它在别的机器上就是一段谁也验不了的资源。
-///
-/// 尺寸取的是**真实使用尺寸**，不是随便挑的：22 是 Linux 面板和 mac 菜单栏的实际点数，
-/// 44 是 Retina 下菜单栏的像素数。在放大图上什么都好看，问题只在真实尺寸下暴露。
+/// Test native size variants on both macOS and Linux.
 #[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 mod icon_tests {
     use super::*;
@@ -953,7 +908,7 @@ mod icon_tests {
         for (name, svg, size) in [
             ("应用图标", icons::APP, 48u32),
             ("托盘小尺寸", icons::SMALL, 22),
-            ("菜单栏单色", icons::MONO, 44),
+            ("菜单栏单色", icons::MONO, 36),
         ] {
             let rgba = rasterize(svg, size).unwrap_or_else(|| panic!("{name} 光栅化失败"));
             let (total, opaque, _) = profile(&rgba);
@@ -964,38 +919,53 @@ mod icon_tests {
         }
     }
 
-    /// 模板图标只认 alpha：全不透明说明 mask 没生效，菜单栏上会变成一坨黑块。
     #[test]
-    fn 菜单栏单色图的箭头必须是镂空的() {
-        let rgba = rasterize(icons::MONO, 44).expect("光栅化失败");
-        let (total, _, clear) = profile(&rgba);
-        assert!(
-            clear * 3 > total,
-            "透明像素只有 {clear}/{total}，箭头没被挖空，模板图标会变成黑块"
-        );
+    fn template_uses_only_alpha_and_keeps_transparent_card_interiors() {
+        for n in [16, 18, 20, 22, 24, 32, 36, 40, 44, 48, 64] {
+            let rgba = rasterize(icons::MONO, n).unwrap();
+            let (total, opaque, clear) = profile(&rgba);
+            assert!(clear * 3 > total && opaque * 5 > total, "template at {n}px");
+            assert!(rgba.as_chunks::<4>().0.iter().all(|p| p[..3] == [0, 0, 0]));
+        }
     }
 
-    /// 小尺寸那份的存在理由就是「22px 下还读得清」。箭头镂空低于 2 像素就不再是洞，
-    /// 只是一道灰边 —— 用镂空面积占比兜住这条，别让后来的改动把它调回细线。
     #[test]
-    fn 托盘小尺寸图在_22px_下箭头仍是可辨的镂空() {
-        let rgba = rasterize(icons::SMALL, 22).expect("光栅化失败");
-        let total = rgba.len() / 4;
-        // 深色底 + 薄荷色选区条 + 深色箭头：数"接近底色的暗像素"太脆，
-        // 改数选区条那片亮像素 —— 箭头挖得越实，亮像素越少。给一个上下界。
-        let mint = rgba
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .filter(|p| p[3] > 128 && p[1] > 150 && p[0] < 180)
-            .count();
+    fn both_cards_and_silhouettes_survive_small_sizes() {
+        for n in [16, 18, 20, 22, 24, 32, 36, 40, 44, 48, 64] {
+            let rgba = rasterize(icons::SMALL, n).unwrap();
+            let mut white = [0; 2];
+            let mut dark = [0; 2];
+            for (i, p) in rgba.as_chunks::<4>().0.iter().enumerate() {
+                if p[3] < 180 {
+                    continue;
+                }
+                let half = usize::from(i / (n as usize) >= n as usize / 2);
+                if p[0] > 175 && p[1] > 190 && p[2] > 190 {
+                    white[half] += 1;
+                }
+                if p[0] < 72 && p[1] < 135 {
+                    dark[half] += 1;
+                }
+            }
+            assert!(
+                white.into_iter().chain(dark).all(|v| v > 4),
+                "missing detail at {n}px"
+            );
+        }
+    }
+
+    #[test]
+    fn windows_tray_matches_the_small_vector() {
+        let image = crate::icon_render::render(icons::SMALL, 32, 0.).unwrap();
+        let saved =
+            resvg::tiny_skia::Pixmap::decode_png(include_bytes!("../icons/32x32.png")).unwrap();
+        assert_eq!(image.data().len(), saved.data().len());
         assert!(
-            mint * 12 > total,
-            "选区条只剩 {mint}/{total} 像素，图形太小了"
-        );
-        assert!(
-            mint * 3 < total,
-            "选区条占了 {mint}/{total}，箭头没挖出来或太细"
+            image
+                .data()
+                .iter()
+                .zip(saved.data())
+                .all(|(a, b)| a.abs_diff(*b) <= 2)
         );
     }
 }

@@ -236,10 +236,30 @@ pub fn open_popup<R: Runtime>(
     }
 
     if let Some(win) = app.get_webview_window(POPUP) {
+        // Dispatch the new content before bringing a reused WebView back on screen.
+        let input = req.input_mode;
+        win.emit_to(POPUP, EVENT_TRANSLATE, req)?;
+        #[cfg(target_os = "macos")]
+        if !input && !cfg!(test) {
+            // Tao's show() makes a reused NSWindow key, even when the builder used
+            // focused(false). Keep the source app key unless the user asked to type.
+            let popup = win.clone();
+            app.run_on_main_thread(move || {
+                if let Ok(ptr) = popup.ns_window()
+                    && let Some(ns) = std::ptr::NonNull::new(ptr.cast::<objc2_app_kit::NSWindow>())
+                {
+                    // SAFETY: live Tauri window, accessed only on AppKit's main thread.
+                    unsafe { ns.as_ref() }.orderFrontRegardless();
+                }
+            })?;
+        } else {
+            win.show()?;
+        }
+        #[cfg(not(target_os = "macos"))]
         win.show()?;
-        win.set_focus()?;
-        // 窗口是复用的，前端还停在上一轮的内容上，得告诉它换一批
-        let _ = win.emit(EVENT_TRANSLATE, req);
+        if input || !cfg!(target_os = "macos") {
+            win.set_focus()?;
+        }
         return Ok(win);
     }
 
@@ -249,6 +269,8 @@ pub fn open_popup<R: Runtime>(
     let builder = decorate(
         WebviewWindowBuilder::new(app, POPUP, WebviewUrl::App("index.html".into()))
             .title("划词翻译")
+            .focused(req.input_mode || !cfg!(target_os = "macos"))
+            .min_inner_size(240.0, 240.0)
             .inner_size(cfg.popup_width as f64, cfg.popup_height as f64),
     );
 
