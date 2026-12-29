@@ -70,14 +70,20 @@ fn secure(sddl: &str) -> bool {
 /// DOMAIN\user of this process, looked up from the SID just as Task Scheduler does.
 /// Works for local, domain and Microsoft accounts. Without a name only the SID matches.
 fn account_name() -> Option<String> {
-    // SAFETY: the SID is borrowed from a live token buffer, outputs are bounded.
+    let own = identity(unsafe { GetCurrentProcess() }).ok()?;
+    // SAFETY: the SID is borrowed from a live token buffer.
+    unsafe { name_of(own.sid()) }
+}
+/// # Safety
+/// `sid` must point to a valid SID.
+unsafe fn name_of(sid: PSID) -> Option<String> {
+    // SAFETY: outputs are bounded by the lengths passed in.
     unsafe {
-        let own = identity(GetCurrentProcess()).ok()?;
         let (mut name, mut domain) = ([0u16; 512], [0u16; 512]);
         let (mut n, mut d, mut kind) = (name.len() as u32, domain.len() as u32, 0);
         (LookupAccountSidW(
             null(),
-            own.sid(),
+            sid,
             name.as_mut_ptr(),
             &mut n,
             domain.as_mut_ptr(),
@@ -91,6 +97,9 @@ fn account_name() -> Option<String> {
 impl Scheduler {
     fn new(exe: &str) -> R<Self> {
         let (sid, session) = account()?;
+        Self::open(exe, sid, account_name(), session)
+    }
+    fn open(exe: &str, sid: String, account: Option<String>, session: u32) -> R<Self> {
         let dir = installation(exe)?.to_str().ok_or(INSTALL)?.to_owned();
         unsafe {
             let hr = CoInitializeEx(null(), COINIT_MULTITHREADED as u32);
@@ -106,7 +115,7 @@ impl Scheduler {
             let root = service.GetFolder(&BSTR::from("\\")).map_err(|_| POLICY)?;
             Ok(Self {
                 root,
-                account: account_name(),
+                account,
                 sid,
                 session,
                 dir,
@@ -232,6 +241,38 @@ pub(crate) fn start(key: &str) -> R<()> {
     Ok(())
 }
 
+/// Uninstaller only: remove the tasks of every account that point to this installation.
+/// They would otherwise start missing files. Foreign or altered tasks are left alone.
+fn purge() -> R<()> {
+    // Also valid in session 0, where management tools run silent uninstalls.
+    let mut s = Scheduler::open(SETUP, String::new(), None, 0)?;
+    let mut names = Vec::new();
+    unsafe {
+        let tasks = s.root.GetTasks(TASK_ENUM_HIDDEN.0).map_err(|_| POLICY)?;
+        for i in 1..=tasks.Count().map_err(|_| POLICY)? {
+            let task = tasks.get_Item(&VARIANT::from(i)).map_err(|_| POLICY)?;
+            names.push(task.Name().map_err(|_| POLICY)?.to_string());
+        }
+    }
+    let mut result = Ok(());
+    for (role, sid) in names.iter().filter_map(|name| task_owner(name)) {
+        s.sid = sid.to_owned();
+        s.account = unsafe {
+            let mut raw = null_mut();
+            (ConvertStringSidToSidW(wide(sid).as_ptr(), &mut raw) != 0)
+                .then(|| Local(raw))
+                .and_then(|sid| name_of(sid.0))
+        };
+        // The recorded shortcut does not matter here, only who the task belongs to.
+        match s.read(role, "Alt+Shift+T") {
+            Ok(Some(_)) => result = result.and(s.delete(role)),
+            Ok(None) => {}
+            Err(e) => result = result.and(Err(e)),
+        }
+    }
+    result
+}
+
 pub const EXIT_CANCEL: u32 = 2;
 pub const EXIT_ACCOUNT: u32 = 3;
 pub const EXIT_CONFLICT: u32 = 4;
@@ -239,6 +280,14 @@ pub const EXIT_PARTIAL: u32 = 5;
 pub fn setup() -> R<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let own = identity(unsafe { GetCurrentProcess() })?;
+    // No prompt: started by the uninstaller, which is already elevated and confirmed.
+    if args == ["--purge"] {
+        return if own.integrity >= 0x3000 {
+            purge()
+        } else {
+            Err(ACCOUNT)
+        };
+    }
     if own.integrity != 0x3000 || own.elevation != TokenElevationTypeFull || !unlocked() {
         return Err(ACCOUNT);
     }
@@ -266,17 +315,17 @@ pub fn setup() -> R<()> {
     };
     let s = Scheduler::new(SETUP)?;
     let details = if remove {
-        "将删除本账户的划词翻译登录与取词任务。其他启动项和个人配置不变。".to_owned()
+        "将卸载当前账户的管理员窗口取词助手。其他启动项和个人配置不变。".to_owned()
     } else {
         format!(
-            "将为当前账户启用普通权限托盘登录任务和按需管理员选区助手。\n\n仅在按下 {key} 后读取当前选区，交给普通主程序翻译。退出应用后停止，授权保留到主动撤销。"
+            "将为当前账户安装管理员窗口取词助手，并让划词翻译随登录启动。\n\n仅在按下 {key} 后读取当前选区，交给主程序翻译。退出应用后停止，可随时在设置里卸载。"
         )
     };
     let answer = unsafe {
         MessageBoxW(
             null_mut(),
             wide(format!("{details}\n\n{}\n{}\n\n确认继续？", s.sid, s.dir)).as_ptr(),
-            windows_sys::w!("划词翻译 · 登录授权"),
+            windows_sys::w!("划词翻译 · 管理员窗口取词助手"),
             MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION | MB_SETFOREGROUND,
         )
     };

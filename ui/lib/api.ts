@@ -75,7 +75,7 @@ export type AboutInfo = {
 
 export type AssistantAction = "enable" | "repair" | "revoke" | "pause" | "connect";
 export type AssistantStatus = {
-  grant: "off" | "installed" | "incomplete" | "unknown";
+  grant: "off" | "installed" | "incomplete" | "unknown" | "missing";
   active: boolean;
   pending: boolean;
   message: string;

@@ -2,8 +2,9 @@
 use crate::protocol::shortcut;
 pub const POLICY: &str = "任务计划程序拒绝操作或不可用，请检查登录权限及组织策略。";
 pub const UNSAFE: &str = "登录任务身份、路径或权限不符合要求，未启动。请由管理员核对同名任务。";
-pub const PARTIAL: &str = "登录任务不完整、已禁用或快捷键已改变，请修复或撤销。";
-pub const ACCOUNT: &str = "需要同一管理员账户的普通桌面和 UAC 分离令牌，不能使用其他账户授权。";
+pub const PARTIAL: &str = "助手的系统任务不完整、已禁用或快捷键已改变，请修复或卸载。";
+pub const ACCOUNT: &str = "需要用当前登录的管理员账户安装，不能借用其他账户的密码。";
+pub const MISSING: &str = "当前位置没有助手文件。请用最新的 Windows 安装包重装，安装位置保持默认。";
 pub const SOURCE: &str = "Seltrans.UserLogin.v1";
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -38,6 +39,18 @@ impl Role {
     }
 }
 
+/// The account a task name belongs to, for cleanup when the program is uninstalled.
+pub fn task_owner(name: &str) -> Option<(Role, &str)> {
+    [Role::Reader, Role::Tray].into_iter().find_map(|role| {
+        let sid = name.strip_prefix(role.name("").as_str())?;
+        valid_sid(sid).then_some((role, sid))
+    })
+}
+fn valid_sid(sid: &str) -> bool {
+    sid.strip_prefix("S-1-")
+        .is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit() || b == b'-'))
+}
+
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Grant {
     Off,
@@ -65,10 +78,7 @@ pub fn descriptor(sid: &str) -> String {
 }
 pub fn definition(role: Role, sid: &str, dir: &str, key: &str) -> Result<String, &'static str> {
     validate_key(key)?;
-    if !sid.starts_with("S-1-")
-        || !sid[2..].bytes().all(|b| b.is_ascii_digit() || b == b'-')
-        || dir.contains(['<', '>', '%', '$', '"'])
-    {
+    if !valid_sid(sid) || dir.contains(['<', '>', '%', '$', '"']) {
         return Err(UNSAFE);
     }
     let dir = dir.replace('&', "&amp;");
@@ -81,7 +91,7 @@ pub fn definition(role: Role, sid: &str, dir: &str, key: &str) -> Result<String,
         Role::Reader => (
             String::new(),
             format!("--reader {key}"),
-            "划词翻译 · 授权后仅在热键触发时读取管理员窗口选区，退出主程序即停止",
+            "划词翻译 · 安装后仅在热键触发时读取管理员窗口选区，退出主程序即停止",
         ),
     };
     let level = role.level();
@@ -311,6 +321,22 @@ mod tests {
             super::inspect(&xml, Role::Tray, SID, None, DIR, KEY),
             Ok(false)
         );
+    }
+    #[test]
+    fn cleanup_only_names_our_own_tasks() {
+        for role in [Role::Tray, Role::Reader] {
+            assert_eq!(task_owner(&role.name(SID)), Some((role, SID)));
+        }
+        for name in [
+            "Seltrans Login",
+            "Seltrans Login - ",
+            "Seltrans Login - S-1-",
+            "Seltrans Login - Administrator",
+            "Seltrans Selection Reader - S-1-5-21 copy",
+            "My Seltrans Login - S-1-5-21-1",
+        ] {
+            assert_eq!(task_owner(name), None, "{name}");
+        }
     }
     #[test]
     fn interactive_login_starts_only_the_limited_tray() {

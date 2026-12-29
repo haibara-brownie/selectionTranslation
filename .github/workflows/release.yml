@@ -105,6 +105,10 @@ jobs:
           **Windows** —— SmartScreen 弹「Windows 已保护你的电脑」。
           点左下角的「更多信息」，再点「仍要运行」。
 
+          Windows 版现在装到 `Program Files`，安装时需要管理员确认。从 0.3.5 或更早升级，
+          推荐用 `-setup.exe`，它会自动移除用户目录里的旧版并保留设置；用 `.msi` 请先
+          手动卸载旧版。要翻译以管理员身份运行的窗口，在「设置 → 通用」安装取词助手。
+
           信不过就自己编译，构建脚本全在仓库的 `.github/workflows/release.yml` 里，
           和这些产物是同一套。
 
@@ -115,7 +119,7 @@ jobs:
             Linux 的快捷键由合成器触发（Wayland 没有全局快捷键协议），改键编辑
             `~/.config/niri/selectiontranslation.kdl`，配置方法见 README。
           - macOS 升级后需要重新授权辅助功能，原因见上。
-          - 兜底取词只还原纯文本剪贴板，富文本和图片还不回去。
+          - macOS / Linux 的兜底取词只还原纯文本剪贴板，富文本和图片还不回去。
           NOTES
 
             release_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases" \

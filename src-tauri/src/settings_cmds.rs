@@ -374,7 +374,7 @@ pub fn set_hotkeys(
 ) -> Result<(), String> {
     #[cfg(windows)]
     if crate::assistant::busy() {
-        return Err("请先暂停取词助手，再修改快捷键。改键后需修复登录授权。".into());
+        return Err("请先暂停取词助手，再修改快捷键。改键后点一次「修复」。".into());
     }
     if !translate.trim().is_empty() && translate.trim() == settings.trim() {
         return Err("两个快捷键不能设成同一个组合".into());

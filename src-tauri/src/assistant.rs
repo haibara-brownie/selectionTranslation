@@ -21,7 +21,7 @@ mod session {
     use seltrans_assist::{
         access::foreground,
         client,
-        login::{Grant, PARTIAL},
+        login::{Grant, MISSING, PARTIAL},
         protocol::{Event, shortcut},
         scheduler,
     };
@@ -63,7 +63,7 @@ mod session {
                 }
             }
             Err(e) => {
-                status.grant = "unknown";
+                status.grant = if e == MISSING { "missing" } else { "unknown" };
                 status.message = e.into();
             }
         }
@@ -116,7 +116,7 @@ mod session {
                 state.status.message = if partial {
                     PARTIAL
                 } else if action == "revoke" {
-                    "已撤销登录授权。"
+                    "已卸载助手。"
                 } else {
                     "本次已暂停。"
                 }
@@ -280,7 +280,7 @@ mod session {
                 publish(&app, false, false, &message);
             });
         if result.is_err() {
-            publish(&app, false, false, "无法启动授权线程。");
+            publish(&app, false, false, "无法启动助手线程。");
         }
         Ok(())
     }
@@ -308,7 +308,7 @@ pub fn assistant_status() -> Status {
 #[tauri::command]
 pub async fn set_assistant(window: tauri::WebviewWindow, action: String) -> Result<Status, String> {
     if window.label() != crate::windows::SETTINGS {
-        return Err("只能在设置窗口中授权。".into());
+        return Err("只能在设置窗口中操作。".into());
     }
     #[cfg(windows)]
     {
@@ -321,13 +321,13 @@ pub async fn set_assistant(window: tauri::WebviewWindow, action: String) -> Resu
                 || !window.is_focused().unwrap_or(false)
                 || !window.is_visible().unwrap_or(false)
             {
-                return Err("仅可从正式安装版的前台设置页手动授权。".into());
+                return Err("只能从正式安装版的设置页操作。".into());
             }
         }
         let handle = window.app_handle().clone();
         tauri::async_runtime::spawn_blocking(move || session::action(handle, &action))
             .await
-            .map_err(|_| "授权操作中断".to_string())?
+            .map_err(|_| "操作中断".to_string())?
     }
     #[cfg(not(windows))]
     {

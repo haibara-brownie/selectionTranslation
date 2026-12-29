@@ -53,7 +53,7 @@ const macos: SettingsPlatformCopy = {
 };
 
 const windows: SettingsPlatformCopy = {
-  selectionIntro: "Windows 优先使用 UI Automation。管理员窗口可开启下方取词助手。",
+  selectionIntro: "Windows 优先使用 UI Automation。要翻译管理员窗口，可安装下方的取词助手。",
   selectionModes: {
     auto: {
       label: "自动（推荐）",

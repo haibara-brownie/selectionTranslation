@@ -453,7 +453,7 @@ async function apply(req: TranslateRequest) {
 
     notice(req.error, state.os !== "windows" ? "可以粘贴到原文框，核对后再点击翻译。" : guarded ? "" : ui.clipboard.hidden
       ? "可将要翻译的文字粘贴到原文框。"
-      : "在原应用复制，点「预览剪贴板」后确认翻译。也可在设置 → 通用开启取词助手。");
+      : "在原应用复制，点「预览剪贴板」后确认翻译。也可在设置 → 通用安装取词助手。");
     return;
   }
   if (!req.inputMode && req.text) await translate();

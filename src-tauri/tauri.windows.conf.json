@@ -1,0 +1,20 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBundleCommand": "node src-tauri/windows/build-assistant.mjs"
+  },
+  "bundle": {
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine",
+        "languages": ["SimpChinese"],
+        "installerIcon": "icons/icon.ico",
+        "installerHooks": "windows/hooks.nsh"
+      },
+      "wix": {
+        "fragmentPaths": ["windows/assistant.wxs"],
+        "componentRefs": ["SeltransAssist", "SeltransLogin"]
+      }
+    }
+  }
+}

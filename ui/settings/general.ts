@@ -334,7 +334,7 @@ async function buildAutostart(ctx: Ctx): Promise<HTMLElement> {
   }
 
   const row = switchRow(ctx.os === "windows" ? "单独启动托盘" : "开机自启动",
-    ctx.os === "windows" ? "独立于助手的登录任务。开启助手后无需重复开启此项。" : "登录后自动常驻托盘", enabled, (on) => {
+    ctx.os === "windows" ? "安装上方的取词助手后会随它启动，无需再开此项。" : "登录后自动常驻托盘", enabled, (on) => {
     void (async () => {
       try {
         await api.setAutostart(on);
@@ -423,26 +423,26 @@ const fallback: AssistantStatus = { grant: "unknown", active: false, pending: fa
 
 async function confirmAssistant(action: AssistantAction) {
   const remove = action === "revoke";
-  const label = remove ? "撤销授权" : action === "repair" ? "修复登录任务" : "授权并自动启动";
+  const label = remove ? "卸载助手" : action === "repair" ? "修复助手" : "安装助手";
   const lines = remove ? [
-    ["停止取词助手", "删除当前账户的两项任务。下次登录不再由助手启动主程序。"],
+    ["停止取词助手", "删除它在系统里的两项任务。主程序不再随它在登录时启动。"],
     ["保留个人设置", "其他自启项、供应商密钥和模型清单均不改变。"],
   ] : [
-    ["仅在本人登录后启动", "安装两个可见任务。普通权限托盘先启动，再连接当前会话的管理员取词助手。"],
+    ["仅在本人登录后启动", "在「任务计划程序」里添加两项任务：普通权限的主程序，和按需运行的管理员助手。"],
     ["只在按下翻译快捷键时取词", "助手读取同账户管理员窗口的选区，交给普通主程序翻译。读不到选区时按「取词方式」模拟复制，并还原剪贴板。"],
-    ["持续到主动撤销", "退出应用即停止本次运行，再次打开或重新登录时恢复。可随时暂停或撤销。"],
+    ["随时可以卸载", "退出应用即停止，再次打开或重新登录时恢复。不用了就在这里暂停或卸载。"],
   ];
   return modal<boolean>(label, body => {
     const summary = group("Windows · 当前账户");
     for (const [title, detail] of lines) addRow(summary, actionRow(title!, detail));
-    body.append(summary, notice("继续后请核对 Windows UAC 与安装路径。无需保存密码。", "info"));
+    body.append(summary, notice("继续后 Windows 会请求管理员权限。不会保存密码。", "info"));
   }, { okLabel: "继续", onOk: () => true });
 }
 
 function renderAssistant(area: HTMLElement, status: AssistantStatus) {
   const { grant, active, pending } = status;
   const deployed = grant === "installed";
-  const labels = { off: "未授权", installed: "已授权", incomplete: "需要修复", unknown: "未能核验" };
+  const labels = { off: "未安装", installed: "已安装", incomplete: "需要修复", unknown: "未能核验", missing: "不可用" };
   const run = pending ? "处理中…" : active ? "运行中" : "未运行";
   const controls = h("div", {class: "assist-actions"});
   const control = (label: string, action: AssistantAction, primary = false) => {
@@ -462,13 +462,13 @@ function renderAssistant(area: HTMLElement, status: AssistantStatus) {
   };
   if (active) control("本次暂停", "pause");
   else if (deployed) control("重新连接", "connect", true);
-  else if (grant === "off") control("授权开启", "enable", true);
-  if (!active && grant !== "off") control("修复", "repair");
-  if (grant !== "off") control("撤销授权", "revoke");
+  else if (grant === "off") control("安装", "enable", true);
+  if (!active && grant !== "off" && grant !== "missing") control("修复", "repair");
+  if (grant !== "off" && grant !== "missing") control("卸载", "revoke");
   const title = h("div", {class:"assist-title"},
-    h("strong", {}, "登录授权"), h("span", {class:"assist-pill"}, labels[grant]),
+    h("strong", {}, "取词助手"), h("span", {class:"assist-pill"}, labels[grant]),
     h("span", {class:"assist-run"}, run));
-  const note = status.message || (deployed ? "下次登录自动恢复，可重新连接。" : "启用后立即生效，随本人登录自动启动。");
+  const note = status.message || (deployed ? "下次登录自动恢复，可重新连接。" : "需要翻译管理员窗口时再安装，装好立即生效。");
   area.classList.toggle("running", active);
   area.querySelector(".rows")!.replaceChildren(h("div", {class:"row assist-row"},
     h("div", {class:"row-text"}, title, h("div", {class:"assistant-message", role:"status"}, note)), controls));
@@ -481,10 +481,10 @@ export function updateAssistant(status: AssistantStatus) {
 
 async function buildAssistant(ctx: Ctx) {
   const box = group("管理员窗口取词助手",
-    "使用原翻译快捷键读取同账户管理员窗口的选区。主程序保持普通权限，助手不联网。");
+    "用来翻译以管理员身份运行的窗口，普通窗口不需要它。快捷键不变，助手不联网。");
   box.id = "assistant";
   const status = await attempt(ctx, "获取助手状态", api.assistantStatus, fallback);
   renderAssistant(box, status);
-  box.append(h("p", {class:"group-sub"}, "授权不设时限。退出应用即停止本次运行，重新打开或登录时恢复。"));
+  box.append(h("p", {class:"group-sub"}, "安装和卸载都需要 Windows 管理员确认。"));
   return box;
 }

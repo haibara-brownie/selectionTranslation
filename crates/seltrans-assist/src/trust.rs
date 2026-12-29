@@ -2,6 +2,7 @@
 //! No environment variable, current directory, executable search path or IPC path is trusted.
 use crate::{
     access::{Owned, identity},
+    login::MISSING,
     protocol::{REFUSED, peer},
 };
 use std::{
@@ -16,8 +17,9 @@ use windows_sys::Win32::{
     System::{Com::CoTaskMemFree, Threading::*},
     UI::Shell::{FOLDERID_ProgramFiles, SHGetKnownFolderPath},
 };
-pub const INSTALL: &str =
-    "请将主程序和助手安装到受保护的 Program Files\\Seltrans 目录，检查文件权限后再试。";
+pub const INSTALL: &str = "助手只能在默认安装位置使用。请用安装包重装到 Program Files\\seltrans。";
+/// NT SERVICE\TrustedInstaller, the same on every Windows installation.
+const TRUSTED_INSTALLER: &str = "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464";
 pub const APP: &str = "seltrans.exe";
 pub const SETUP: &str = "seltrans-login.exe";
 pub const HELPER: &str = "seltrans-assist.exe";
@@ -48,7 +50,19 @@ fn privileged(sid: PSID) -> bool {
     unsafe {
         !sid.is_null()
             && (IsWellKnownSid(sid, WinBuiltinAdministratorsSid) != 0
-                || IsWellKnownSid(sid, WinLocalSystemSid) != 0)
+                || IsWellKnownSid(sid, WinLocalSystemSid) != 0
+                || trusted_installer(sid))
+    }
+}
+/// Windows gives this service full control over everything below Program Files.
+unsafe fn trusted_installer(sid: PSID) -> bool {
+    unsafe {
+        let mut known = null_mut();
+        if ConvertStringSidToSidW(wide(TRUSTED_INSTALLER).as_ptr(), &mut known) == 0 {
+            return false;
+        }
+        let known = Local(known);
+        EqualSid(sid, known.0) != 0
     }
 }
 
@@ -97,9 +111,11 @@ pub(crate) fn restricted(owner: PSID, acl: *mut ACL) -> bool {
                 return false;
             }
             let header = &*raw.cast::<ACE_HEADER>();
-            if header.AceType == 1 {
+            // Denials grant nothing. Inherit-only entries, such as CREATOR OWNER below
+            // Program Files, do not apply to this object. Every used file is checked itself.
+            if header.AceType == 1 || u32::from(header.AceFlags) & INHERIT_ONLY_ACE != 0 {
                 continue;
-            } // ACCESS_DENIED_ACE_TYPE
+            }
             if header.AceType != 0 || usize::from(header.AceSize) < size_of::<ACCESS_ALLOWED_ACE>()
             {
                 return false;
@@ -135,6 +151,10 @@ pub fn installation(exe: &str) -> Result<PathBuf, &'static str> {
         CoTaskMemFree(ptr.cast());
         path
     };
+    // Copied or custom builds may come without the reader.
+    if !dir.join(HELPER).is_file() || !dir.join(SETUP).is_file() {
+        return Err(MISSING);
+    }
     if !protected(&dir)
         || !protected(&dir.join(APP))
         || !protected(&dir.join(HELPER))
@@ -198,4 +218,45 @@ pub fn pipe_name() -> Result<Vec<u16>, &'static str> {
     // handles, image paths, account, token type and interactive session.
     let (sid, session) = account()?;
     Ok(wide(format!(r"\\.\pipe\Seltrans-v2-{sid}-{session}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn accepts(sddl: &str) -> bool {
+        let (mut sd, mut owner, mut acl) = (null_mut(), null_mut(), null_mut());
+        let (mut present, mut defaulted) = (0, 0);
+        unsafe {
+            assert_ne!(
+                ConvertStringSecurityDescriptorToSecurityDescriptorW(
+                    wide(sddl).as_ptr(),
+                    SDDL_REVISION_1,
+                    &mut sd,
+                    null_mut(),
+                ),
+                0
+            );
+            let _sd = Local(sd);
+            GetSecurityDescriptorOwner(sd, &mut owner, &mut defaulted);
+            GetSecurityDescriptorDacl(sd, &mut present, &mut acl, &mut defaulted);
+            restricted(owner, acl)
+        }
+    }
+    #[test]
+    fn accept_program_files_defaults_only() {
+        let ti = TRUSTED_INSTALLER;
+        let inherited = format!(
+            "D:AI(A;ID;FA;;;{ti})(A;CIIOID;GA;;;{ti})(A;ID;FA;;;SY)(A;OICIIOID;GA;;;SY)\
+             (A;ID;FA;;;BA)(A;OICIIOID;GA;;;BA)(A;ID;0x1200a9;;;BU)(A;OICIIOID;GXGR;;;BU)\
+             (A;OICIIOID;GA;;;CO)(A;ID;0x1200a9;;;AC)"
+        );
+        assert!(accepts(&format!("O:BA{inherited}")));
+        assert!(accepts(&format!("O:{ti}{inherited}")));
+        assert!(accepts("O:BAD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;BU)"));
+        // Owned or writable by a normal account.
+        assert!(!accepts(&format!("O:BU{inherited}")));
+        assert!(!accepts(&format!("O:BA{inherited}(A;;FA;;;BU)")));
+        assert!(!accepts(&format!("O:BA{inherited}(A;OICI;0x1301bf;;;AU)")));
+        assert!(!accepts("O:BAD:(A;;FA;;;S-1-5-80-1-2-3-4-5)"));
+    }
 }

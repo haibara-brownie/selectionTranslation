@@ -3,9 +3,9 @@
 pub const MAX_FRAME: usize = 262_400;
 pub const REFUSED: &str = "无法核验取词助手身份，已停用。";
 pub const STALE: &str = "窗口已切换或选区已过期，请重新按快捷键。";
-pub const DISCONNECTED: &str = "取词助手连接中断，请检查授权并重新连接。";
+pub const DISCONNECTED: &str = "取词助手连接中断，请重新连接或修复。";
 pub const BAD_KEY: &str = "助手需要含 Alt 或 Ctrl 的字母、数字或 F1–F11 组合，请先在快捷键中调整。";
-pub const CANCELLED: &str = "已取消授权，普通取词仍可用。";
+pub const CANCELLED: &str = "已取消，普通取词不受影响。";
 pub const START_FAILED: &str = "取词助手未能启动，请检查安装位置、账户和组织策略。";
 pub fn launch_failure(cancelled: bool) -> &'static str {
     if cancelled { CANCELLED } else { START_FAILED }

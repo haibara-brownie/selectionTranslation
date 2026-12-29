@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- .msi 与 hooks.nsh 保持一致：助手随包放好，不注册。真正卸载时清理它的任务，升级时保留。 -->
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Fragment>
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="SeltransAssist" Guid="5B0C6E0D-7A3C-4C0B-9B5E-0B2B6C1B7E51" Win64="yes">
+        <File Id="SeltransAssistExe" Source="$(sys.SOURCEFILEDIR)..\..\target\assistant\seltrans-assist.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="SeltransLogin" Guid="0D4F0D0A-3E0B-4B55-8C55-6E7B1B0B2F52" Win64="yes">
+        <File Id="SeltransLoginExe" Source="$(sys.SOURCEFILEDIR)..\..\target\assistant\seltrans-login.exe" KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+    <CustomAction Id="PurgeAssistant" FileKey="SeltransLoginExe" ExeCommand="--purge"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="PurgeAssistant" Before="RemoveFiles">REMOVE="ALL" AND NOT UPGRADINGPRODUCTCODE</Custom>
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>
