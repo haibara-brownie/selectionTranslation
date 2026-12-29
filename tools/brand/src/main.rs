@@ -118,6 +118,7 @@ fn main() {
     emit(icons.join("StoreLogo.png"), &application(50));
     emit(icons.join("icon.ico"), &ico(&images));
     emit(icons.join("icon.icns"), &icns());
+    emit(root.join("data/tray-windows.png"), &images[&32]);
     for size in [16, 18, 20, 22, 24, 32, 36, 40, 44, 48, 64, 128, 256] {
         for (name, svg) in [("tray", SMALL), ("mono", MONO)] {
             fs::write(
@@ -128,7 +129,7 @@ fn main() {
         }
     }
     println!(
-        "{} ICNS (10 slots), ICO (10 sizes), 23 platform PNGs",
+        "{} ICNS (10 slots), ICO (10 sizes), 23 platform PNGs and Windows tray",
         if check { "Verified" } else { "Wrote" }
     );
 }

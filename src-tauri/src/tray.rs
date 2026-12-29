@@ -646,7 +646,7 @@ mod imp {
 
     /// Windows 位图由 pnpm icons 从 data/tray-small.svg 生成。
     #[cfg(not(target_os = "macos"))]
-    const ICON_PNG: &[u8] = include_bytes!("../icons/32x32.png");
+    const ICON_PNG: &[u8] = include_bytes!("../../data/tray-windows.png");
 
     // 菜单项 id。带前缀的两类是动态项，id 里带着要切到哪个 provider / prompt。
     const ID_INPUT: &str = "input";
@@ -745,8 +745,18 @@ mod imp {
         let headline = MenuItem::new(app, s.headline(), false, None::<&str>).map_err(err)?;
         let subhead = MenuItem::new(app, s.subhead(), false, None::<&str>).map_err(err)?;
 
-        let input =
-            MenuItem::with_id(app, ID_INPUT, "输入翻译…", true, None::<&str>).map_err(err)?;
+        let input = MenuItem::with_id(
+            app,
+            ID_INPUT,
+            if cfg!(windows) {
+                "输入或预览剪贴板…"
+            } else {
+                "输入翻译…"
+            },
+            true,
+            None::<&str>,
+        )
+        .map_err(err)?;
         let translate = MenuItem::with_id(app, ID_TRANSLATE, "翻译选中文本", true, None::<&str>)
             .map_err(err)?;
 
@@ -805,7 +815,11 @@ mod imp {
         let auto = CheckMenuItem::with_id(
             app,
             ID_AUTOSTART,
-            "开机自启动",
+            if cfg!(windows) {
+                "单独启动托盘"
+            } else {
+                "开机自启动"
+            },
             true,
             s.autostart,
             None::<&str>,
@@ -958,7 +972,8 @@ mod icon_tests {
     fn windows_tray_matches_the_small_vector() {
         let image = crate::icon_render::render(icons::SMALL, 32, 0.).unwrap();
         let saved =
-            resvg::tiny_skia::Pixmap::decode_png(include_bytes!("../icons/32x32.png")).unwrap();
+            resvg::tiny_skia::Pixmap::decode_png(include_bytes!("../../data/tray-windows.png"))
+                .unwrap();
         assert_eq!(image.data().len(), saved.data().len());
         assert!(
             image

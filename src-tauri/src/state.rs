@@ -36,6 +36,7 @@ pub struct UiState {
     pub providers: Vec<ProviderOption>,
     pub active_provider: String,
     pub target_lang: String,
+    pub selection_mode: String,
     /// 一个供应商都没配时前端要引导用户去设置，而不是干等
     pub configured: bool,
     /// 首次使用提示还没被关掉。前端据此决定要不要盖那一层。
@@ -106,6 +107,7 @@ impl UiState {
                 .map(|p| p.id.clone())
                 .unwrap_or_default(),
             target_lang: cfg.target_lang.clone(),
+            selection_mode: cfg.selection_mode.clone(),
             configured: cfg.active_provider().is_some(),
             onboarding: !cfg.onboarded,
             hotkeys: crate::hotkey::current(),

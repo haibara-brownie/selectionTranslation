@@ -239,6 +239,16 @@ pub fn open_popup<R: Runtime>(
         // Dispatch the new content before bringing a reused WebView back on screen.
         let input = req.input_mode;
         win.emit_to(POPUP, EVENT_TRANSLATE, req)?;
+        // A passive selection should not steal focus. Tao uses SW_SHOW for subsequent shows.
+        #[cfg(windows)]
+        {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{SW_SHOWNOACTIVATE, ShowWindow};
+            let hwnd = win.hwnd()?;
+            // SAFETY: live, app-owned HWND on the UI thread.
+            unsafe {
+                ShowWindow(hwnd.0, SW_SHOWNOACTIVATE);
+            }
+        }
         #[cfg(target_os = "macos")]
         if !input && !cfg!(test) {
             // Tao's show() makes a reused NSWindow key, even when the builder used
@@ -255,9 +265,9 @@ pub fn open_popup<R: Runtime>(
         } else {
             win.show()?;
         }
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(windows, target_os = "macos")))]
         win.show()?;
-        if input || !cfg!(target_os = "macos") {
+        if input || !cfg!(any(windows, target_os = "macos")) {
             win.set_focus()?;
         }
         return Ok(win);
@@ -269,7 +279,7 @@ pub fn open_popup<R: Runtime>(
     let builder = decorate(
         WebviewWindowBuilder::new(app, POPUP, WebviewUrl::App("index.html".into()))
             .title("划词翻译")
-            .focused(req.input_mode || !cfg!(target_os = "macos"))
+            .focused(req.input_mode || !cfg!(any(windows, target_os = "macos")))
             .min_inner_size(240.0, 240.0)
             .inner_size(cfg.popup_width as f64, cfg.popup_height as f64),
     );
@@ -293,6 +303,15 @@ pub fn open_popup<R: Runtime>(
         win.on_window_event(move |ev| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = ev {
                 api.prevent_close();
+                #[cfg(windows)]
+                if let Ok(hwnd) = w.hwnd() {
+                    use windows_sys::Win32::UI::WindowsAndMessaging::{SW_HIDE, ShowWindow};
+                    // SAFETY: same app-owned HWND as the passive show.
+                    unsafe {
+                        ShowWindow(hwnd.0, SW_HIDE);
+                    }
+                }
+                #[cfg(not(windows))]
                 let _ = w.hide();
             }
         });

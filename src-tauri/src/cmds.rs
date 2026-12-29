@@ -164,3 +164,21 @@ pub fn set_tour_step(step: u32) -> Result<(), String> {
     cfg.tour_step = step;
     cfg.save().map_err(|e| format!("配置写入失败：{e}"))
 }
+
+#[tauri::command]
+pub async fn preview_clipboard(window: tauri::WebviewWindow) -> Result<String, String> {
+    if window.label() != crate::windows::POPUP {
+        return Err("只能在翻译浮窗预览剪贴板".into());
+    }
+    #[cfg(windows)]
+    {
+        if Config::load().selection_mode == "primary" {
+            return Err("仅 UI Automation 模式不读取剪贴板".into());
+        }
+        selection::preview_clipboard()
+    }
+    #[cfg(not(windows))]
+    {
+        Err("请直接粘贴到原文框".into())
+    }
+}

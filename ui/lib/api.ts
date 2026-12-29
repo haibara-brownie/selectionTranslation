@@ -73,7 +73,16 @@ export type AboutInfo = {
 
 // ---------- 命令 ----------
 
+export type AssistantAction = "enable" | "repair" | "revoke" | "pause" | "connect";
+export type AssistantStatus = {
+  grant: "off" | "installed" | "incomplete" | "unknown";
+  active: boolean;
+  pending: boolean;
+  message: string;
+};
 export const api = {
+  assistantStatus: () => invoke<AssistantStatus>("assistant_status"),
+  setAssistant: (action: AssistantAction) => invoke<AssistantStatus>("set_assistant", { action }),
   /** 当前生效的两组全局快捷键：[翻译, 设置]。返回的是生效值，不是配置里的原始空串。 */
   hotkeys: () => invoke<[string, string]>("hotkeys"),
   /** 改键。传空串恢复内置默认。设不成会 reject，文案可以直接显示给用户。 */

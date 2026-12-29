@@ -63,7 +63,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
 
 # mac / Windows 才用 Tauri 内置托盘：那两个平台上它没有 Linux 那些毛病。
 # tray-icon 只在这里打开，Linux 构建根本不会链进 appindicator。
-# image-png 是为了把 icons/32x32.png 读成 tauri::image::Image。
+# image-png 是为了把 data/tray-windows.png 读成 tauri::image::Image。
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 tauri = { version = "2.11.5", features = ["tray-icon", "image-png"] }
 
@@ -71,6 +71,10 @@ tauri = { version = "2.11.5", features = ["tray-icon", "image-png"] }
 # 注册会「成功」但回调永不触发（tauri#3578）。Linux 那边由合成器 spawn 我们。
 # 只在这段引入，Linux 构建连这个 crate 都不会编。
 tauri-plugin-global-shortcut = "2.3.2"
+
+[target.'cfg(windows)'.dependencies]
+seltrans-assist = { path = "../crates/seltrans-assist" }
+windows-sys = { version = "0.61.2", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 tauri-build = { version = "2.6.3", features = [] }

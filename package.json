@@ -10,6 +10,7 @@
     "icons:check": "pnpm icons --check",
     "test": "node --test ui/settings/platform-copy.test.mjs ui/settings/models.test.mjs",
     "build": "pnpm test && tsc --noEmit && vite build",
+    "build:windows": "pnpm build && node review/build-windows.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

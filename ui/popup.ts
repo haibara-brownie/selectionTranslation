@@ -26,6 +26,7 @@ type UiState = {
   providers: ProviderOption[];
   activeProvider: string;
   targetLang: string;
+  selectionMode: string;
   configured: boolean;
   /** 首次使用提示还没被关掉 */
   onboarding: boolean;
@@ -60,6 +61,7 @@ const el = <T extends HTMLElement>(id: string): T => {
 };
 
 const ui = {
+  clipboard: el<HTMLButtonElement>("clipboard"),
   language: el<HTMLSelectElement>("language"),
   pin: el<HTMLButtonElement>("pin"),
   notice: el<HTMLDivElement>("notice"),
@@ -212,6 +214,7 @@ async function startOnboarding(s: UiState) {
 function renderState(s: UiState) {
   state = s;
   applyTheme(ui.theme, s.css);
+  ui.clipboard.hidden = true;
   const options = [...languages];
   if (!options.some(([v]) => v === s.targetLang)) options.unshift([s.targetLang, s.targetLang]);
   ui.language.replaceChildren(...options.map(([v, label]) => new Option(label, v, false, v === s.targetLang)));
@@ -353,6 +356,21 @@ function wire() {
       ui.pin.title = next ? "取消置顶" : "窗口置顶";
     } catch { setStatus("当前系统无法更改置顶状态", true); }
   });
+  ui.clipboard.addEventListener("click", async () => {
+    invalidate();
+    const mine = run;
+    ui.source.value = "";
+    updateCount();
+    try {
+      const text = await invoke<string>("preview_clipboard");
+      if (mine !== run) return;
+      ui.source.value = text;
+      updateCount();
+      notice("预览中，尚未发送", "请核对原文，移除敏感信息。点击「翻译」后会发送给当前模型。");
+    } catch (e) {
+      if (mine === run) notice("无法预览剪贴板", String(e));
+    }
+  });
   ui.language.addEventListener("change", () => {
     if (!draft) void translate();
   });
@@ -393,6 +411,11 @@ function wire() {
 
   document.addEventListener("keydown", (e) => {
     if (e.isComposing || e.defaultPrevented) return;
+    if (!ui.clipboard.hidden && (e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="v" && e.target!==ui.source) {
+      e.preventDefault();
+      ui.clipboard.click();
+      return;
+    }
     if (e.key === "Escape") {
       // 引导气泡自己带「跳过」，不劫持 Esc —— 引导是浮层不是模态，
       // 底下的功能照常能用，Esc 就该照常关窗
@@ -419,12 +442,18 @@ async function apply(req: TranslateRequest) {
   updateCount();
   ui.source.scrollTop = 0;
   if (req.inputMode) ui.source.focus();
+  ui.clipboard.hidden = state?.os !== "windows" || state.selectionMode === "primary"
+    || !!req.error?.includes("受保护") || (!req.error && !req.inputMode);
   if (!state?.configured) {
     notice(req.error || "尚未连接模型", "打开设置 → 供应商，添加或启用供应商后再翻译。");
     return;
   }
   if (req.error !== null) {
-    notice(req.error, "可以粘贴到原文框，核对后再点击翻译。");
+    const guarded = req.error.includes("受保护");
+
+    notice(req.error, state.os !== "windows" ? "可以粘贴到原文框，核对后再点击翻译。" : guarded ? "" : ui.clipboard.hidden
+      ? "可将要翻译的文字粘贴到原文框。"
+      : "在原应用复制，点「预览剪贴板」后确认翻译。也可在设置 → 通用开启取词助手。");
     return;
   }
   if (!req.inputMode && req.text) await translate();
@@ -457,7 +486,9 @@ async function boot() {
     const next = await invoke<UiState>("load_state", { systemDark: dark() });
     const changed = state?.activeProvider !== next.activeProvider ||
       ui.model.value !== next.providers.find(p => p.id === next.activeProvider)?.model;
+    const allowPreview = !ui.clipboard.hidden && next.selectionMode !== "primary";
     renderState(next);
+    ui.clipboard.hidden = !allowPreview;
     if (changed) {
       invalidate();
       notice(ui.model.value ? "模型已更改" : "没有可用模型",

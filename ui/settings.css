@@ -474,6 +474,20 @@ body.settings .shell {
 .model-line button { color:var(--accent); font-size:12px; border:none; padding:4px 7px; }
 .manage-models { color:var(--accent); }
 
+#assistant .rows { background: var(--wash); }
+#assistant.running .rows { background:color-mix(in srgb,var(--accent) 6%,var(--paper)); }
+.assist-title,.assist-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.assist-row { flex-wrap:wrap; }
+.assist-row .row-text { flex: 1 1 225px; }
+.assist-title strong { font-weight:600; }
+.assist-pill { padding:2px 7px; font-weight:550; background:var(--paper); color:var(--quiet); border-radius:6px; font-size:12px; }
+.running .assist-pill { color:var(--accent); }
+.assist-run,.assistant-message { color:var(--quiet); font-size:12px; overflow-wrap:anywhere; }
+.assistant-message { margin-top:5px; }
+.assist-run::before { content:"";display:inline-block;vertical-align:1px;width:7px;height:7px;border-radius:50%;background:var(--quiet);margin-right:6px; }
+.running .assist-run::before { background:var(--accent); }
+.assist-actions button[data-action="revoke"] { color:var(--warning); }
+
 .about-identity { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
 .about-identity h2 { font-size: 20px; letter-spacing: .03em; }
 .about-identity .group-sub { font-size: 13px; white-space: pre-wrap; }

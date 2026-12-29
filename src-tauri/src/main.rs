@@ -6,6 +6,7 @@
 // Windows 下 release 构建不要弹控制台窗口
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod assistant;
 mod cmds;
 mod headless;
 mod hotkey;
@@ -179,6 +180,12 @@ fn set_wayland_app_id(id: &str) {
 fn set_wayland_app_id(_id: &str) {}
 
 fn main() {
+    #[cfg(windows)]
+    if !seltrans_assist::client::normal_process() {
+        // Never construct a privileged WebView or start the translation client.
+        eprintln!("请用普通权限启动划词翻译。");
+        return;
+    }
     let args: Vec<String> = std::env::args().collect();
     let (cmd, req, page) = parse(&args);
 
@@ -260,8 +267,11 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             launch_args,
             open_settings,
+            assistant::assistant_status,
+            assistant::set_assistant,
             cmds::load_state,
             cmds::grab_selection,
+            cmds::preview_clipboard,
             cmds::translate,
             cmds::set_active_prompt,
             cmds::set_active_model,
@@ -311,6 +321,10 @@ fn main() {
                 logging::warn(&format!("{e}（托盘和命令行不受影响）"));
             }
 
+            #[cfg(windows)]
+            if resident && !cfg!(debug_assertions) {
+                assistant::resume(handle.clone());
+            }
             if !tray_mode {
                 let (cmd, req, page) = boot;
                 // 走 dispatch 而不是自己分派：取词和开窗的时序归它管，和常驻实例那条路
@@ -343,6 +357,8 @@ fn main() {
             // 托盘菜单的「退出」走的就是它 —— 同样以 `ExitRequested` 的形式经过这里，
             // 但带着 `code: Some(0)`。不区分就把托盘的「退出」也拦死了：用户点了
             // 毫无反应，只能开任务管理器杀进程。实测踩过。
+            #[cfg(windows)]
+            let resident = resident || assistant::busy();
             if resident
                 && let tauri::RunEvent::ExitRequested {
                     api, code: None, ..

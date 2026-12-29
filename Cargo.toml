@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/seltrans-core", "src-tauri"]
+members = ["crates/seltrans-core", "crates/seltrans-assist", "src-tauri"]
 # 必须显式写。以前根 Cargo.toml 自己也是个 package，它的 edition = "2024"
 # 隐含 resolver = "3"；删掉那个 package 之后这里变成 virtual workspace，
 # **默认退回 resolver = "1"**（cargo 会警告）。两者的 feature 统一规则不同，

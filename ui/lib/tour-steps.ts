@@ -113,7 +113,7 @@ export function buildSteps(ctx: TourContext): TourStep[] {
       body:
         `<p>在支持取词的窗口选中文字，按 <kbd>${kTranslate}</kbd>。</p>` +
         `<p>不想选也行：直接在原文框里敲，<kbd>Ctrl</kbd>+<kbd>↩</kbd> 翻译。</p>` +
-        `<p>底部可换风格和模型。<kbd>Esc</kbd> 收起。</p>` +
+        `<p>底部可换风格和模型。${ctx.os === "windows" ? "剪贴板预览需确认后翻译。" : ""}<kbd>Esc</kbd> 收起。</p>` +
         `<p>${trayWord}左键开输入框、中键翻译选中的文字。</p>`,
       nextLabel: "开始用",
     },

@@ -5,7 +5,8 @@ import { icons, applyTheme } from "./lib/icons";
  * 各页只导出一个 `render(pane, ctx)`，剩下的都归自己管。
  */
 
-import { api } from "./lib/api";
+import { api, type AssistantStatus } from "./lib/api";
+import { listen } from "@tauri-apps/api/event";
 import { el } from "./lib/dom";
 import { createCtx, type Ctx } from "./lib/shell";
 import { startTour, syncTour } from "./lib/tour";
@@ -13,7 +14,7 @@ import { buildSteps } from "./lib/tour-steps";
 import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { render as renderGeneral } from "./settings/general";
+import { render as renderGeneral, updateAssistant } from "./settings/general";
 import { render as renderProviders } from "./settings/providers";
 import { render as renderPrompts } from "./settings/prompts";
 import { render as renderAbout } from "./settings/about";
@@ -103,6 +104,12 @@ async function boot() {
 
   // 命令行 `settings providers` 可以直接跳到某一页。不能走 URL 查询参数：
   // `WebviewUrl::App` 是打包资源文件路径，Windows 会把 `?` 当非法文件名字符而白屏。
+  if (os === "windows") {
+    await listen<AssistantStatus>("seltrans://assistant",ev=>updateAssistant(ev.payload));
+    window.addEventListener("focus", () => {
+      if (current === "general") void api.assistantStatus().then(updateAssistant).catch(() => {});
+    });
+  }
   const want = window.__SELTRANS_SETTINGS_PAGE__ ?? "";
   await show(isPageId(want) ? want : "general");
 

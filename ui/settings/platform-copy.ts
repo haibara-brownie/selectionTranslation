@@ -53,20 +53,19 @@ const macos: SettingsPlatformCopy = {
 };
 
 const windows: SettingsPlatformCopy = {
-  selectionIntro:
-    "Windows 优先通过 UI Automation 读取选区；控件没有暴露 TextPattern 时，再模拟复制。",
+  selectionIntro: "Windows 优先使用 UI Automation。管理员窗口可开启下方取词助手。",
   selectionModes: {
     auto: {
       label: "自动（推荐）",
-      note: "先用 UI Automation 读取选区（不碰剪贴板）；读不到再尝试 Ctrl+Insert / Ctrl+C，之后还原纯文本剪贴板。",
+      note: "优先只读选区，失败时尝试同级标准编辑控件复制。",
     },
     primary: {
       label: "仅 UI Automation",
-      note: "只通过 UI Automation 读取选区，绝不碰剪贴板。老式控件没有 TextPattern 时会明确失败。",
+      note: "只读选区，不显示剪贴板入口。需要时可自行粘贴。",
     },
     clipboard: {
-      label: "仅模拟复制",
-      note: "始终尝试 Ctrl+Insert / Ctrl+C，兼容老式控件和控制台。会临时改写剪贴板，且只能还原原来的纯文本内容。",
+      label: "仅复制取词",
+      note: "同级标准编辑控件直接复制选区。剪贴板有图片、富文本时跳过。助手对高权限目标只用 UIA。",
     },
   },
   popupNotice: null,

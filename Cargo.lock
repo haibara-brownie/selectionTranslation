@@ -3823,6 +3823,7 @@ dependencies = [
  "ksni",
  "objc2-app-kit",
  "resvg",
+ "seltrans-assist",
  "seltrans-core",
  "serde",
  "serde_json",
@@ -3834,6 +3835,17 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-single-instance",
  "tokio",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "seltrans-assist"
+version = "0.3.5"
+dependencies = [
+ "embed-resource",
+ "roxmltree",
+ "windows 0.62.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -3852,10 +3864,10 @@ dependencies = [
  "objc2-core-foundation",
  "objc2-foundation",
  "reqwest",
+ "seltrans-assist",
  "serde",
  "serde_json",
  "tokio",
- "windows 0.62.2",
  "windows-sys 0.61.2",
 ]
 

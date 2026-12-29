@@ -2,7 +2,7 @@
 #
 # Linux 上跑完整检查（fmt / clippy / 测试 / 前端），mac 和 Windows 只做
 # `cargo check` + clippy —— 那两家的平台专属代码在 Linux 上根本不编译，
-# cfg 一挡，本机全绿说明不了什么。真正的链接和打包仍归 release.yml。
+# cfg 一挡，本机全绿说明不了什么。main 另构建 Windows 验收包，正式发版仍归 release.yml。
 #
 # 早先这里只跑 Linux，理由是那两家 runner 计费倍率高（10x / 2x）。但那个倍率
 # **只对私有仓库生效**，本仓库是公开的、标准 runner 不计费，所以前提不成立。
@@ -108,6 +108,46 @@ jobs:
       - name: pnpm build
         run: pnpm build
 
+  # 仅 main 的可信源码构建未签名验收包。无发布权限，不执行部署或授权。
+  windows-review:
+    name: Windows x64 取词助手验收包
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install --no-self-update
+      - uses: Swatinem/rust-cache@v2.9.2
+        with:
+          key: windows-review-x64
+      - uses: pnpm/action-setup@v6.0.10
+        with:
+          version: 11
+      - uses: actions/setup-node@v7.0.0
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - run: cargo test --locked -p seltrans-assist --lib
+      - run: pnpm build:windows
+      - name: 校验文件哈希与 PowerShell 5.1 语法
+        working-directory: review/windows-x64
+        shell: powershell
+        run: |
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path .\Deploy.ps1).Path, [ref]$null, [ref]$errors)
+          if ($errors) { throw ($errors | Out-String) }
+          foreach ($line in Get-Content .\SHA256SUMS) {
+            $hash, $file = $line -split '  ', 2
+            if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $hash) { throw "Hash mismatch: $file" }
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: seltrans-windows-x64-${{ github.sha }}
+          path: review/windows-x64/
+          if-no-files-found: error
+          retention-days: 14
+
   # ── mac / Windows 的编译检查 ─────────────────────────────────────────────
   #
   # 为什么值得在每次 push 上跑：这两家的平台专属代码（取词、托盘、快捷键）在
@@ -117,7 +157,7 @@ jobs:
   # 发版时才暴露 = 发版当场返工。
   #
   # 这里只做 `cargo check`，不 build 不打包 —— 目的是抓类型错误和 cfg 漏写，
-  # 那是这类问题的全部形态；真正的链接和打包留给 release.yml。
+  # 另有 Windows 助手验收任务覆盖 main 上的链接和部署文件。
   #
   # 计费：本仓库是**公开**的，标准 runner 不计费（10x / 2x 的倍率只对私有仓库
   # 生效）。变成私有的话再权衡要不要缩到只在 PR 上跑。
