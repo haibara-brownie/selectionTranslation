@@ -7,9 +7,9 @@ import { brandImage } from "../lib/icons";
  */
 
 import license from "../../LICENSE?raw";
-import { api, type AboutInfo } from "../lib/api";
+import { api, type AboutInfo, type DepCheck } from "../lib/api";
 import { actionRow, addRow, button, group, h, notice, statusRow } from "../lib/dom";
-import type { Ctx } from "../lib/shell";
+import { modal, type Ctx } from "../lib/shell";
 
 /** 平台标识给个人话的说法，`std::env::consts::OS` 那几个字母不是给人看的 */
 const OS_LABEL: Record<string, string> = {
@@ -22,6 +22,35 @@ const OS_LABEL: Record<string, string> = {
 function parentDir(path: string): string {
   const i = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return i > 0 ? path.slice(0, i) : path;
+}
+
+/** 执行前说清楚会做什么。还有软件依赖它时只说明原因，不给移除按钮 */
+async function confirmDependency(d: DepCheck, remove: boolean): Promise<boolean> {
+  const plan = await api.dependencyPlan(d.id!, remove);
+  if (plan.blockers.length > 0) {
+    await modal<boolean>(`不能移除 ${d.name}`, (body, done) => body.append(
+      h("p", { class: "row-sub" }, `这些软件还依赖它：${plan.blockers.join("、")}。`),
+      plan.blockers.includes("seltrans")
+        ? h("p", { class: "row-sub" }, "其中 seltrans 就是划词翻译自己，取词要靠它。")
+        : "",
+      h("div", { class: "modal-foot" }, button("知道了", () => done(null))),
+    ));
+    return false;
+  }
+  const lines = [...plan.steps];
+  if (remove) {
+    if (plan.optional.length > 0) {
+      lines.push(`这些软件可选用到它，移除后可能少一些功能：${plan.optional.join("、")}。`);
+    }
+    if (d.id !== "niri") {
+      lines.push("没有软件包必须依赖它。你自己写的脚本或快捷键如果用到它，这里查不出来，请自行确认。");
+    }
+  }
+  const verb = remove ? "移除" : "安装";
+  const r = await modal<boolean>(`${verb} ${d.name}？`, (body) => {
+    body.append(...lines.map((l) => h("p", { class: "row-sub" }, l)));
+  }, { okLabel: verb, onOk: () => true });
+  return r === true;
 }
 
 export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
@@ -98,21 +127,45 @@ export async function render(pane: HTMLElement, ctx: Ctx): Promise<void> {
   // ---------- 依赖自检 ----------
 
   const gDeps = group("依赖自检", "查看当前系统的取词支持和限制。");
+  gDeps.id = "deps";
   for (const d of info.deps) {
-    addRow(gDeps, statusRow(d.name, d.ok, d.note));
+    const row = statusRow(d.name, d.ok, d.note);
+    const act = (label: string, remove: boolean) => {
+      const b = button(label, async () => {
+        const all = gDeps.querySelectorAll<HTMLButtonElement>("button");
+        try {
+          if (!await confirmDependency(d, remove)) return;
+          all.forEach((x) => (x.disabled = true));
+          b.textContent = "处理中…";
+          await api.changeDependency(d.id!, remove);
+          ctx.status(`${d.name} 已${remove ? "移除" : "就绪"}`);
+        } catch (e) {
+          ctx.status(String(e), "error");
+        }
+        // 装到一半失败也要重查，界面以系统的实际状态为准
+        if (!gDeps.isConnected) return;
+        pane.replaceChildren();
+        await render(pane, ctx);
+        pane.querySelector("#deps")?.scrollIntoView({ block: "nearest" });
+      }, remove ? "normal" : "accent");
+      row.lastElementChild!.prepend(b);
+    };
+    if (d.canRemove) act("移除", true);
+    if (d.canInstall) act(d.canRemove && d.id === "ydotool" ? "启用" : "安装", false);
+    addRow(gDeps, row);
   }
   pane.append(gDeps);
 
-  const bad = info.deps.filter((d) => !d.ok);
+  const bad = info.deps.filter((d) => !d.ok && d.id !== "ydotool"); // 可选项不算缺
   if (info.deps.length === 0) {
     pane.append(notice("这个平台还没有依赖自检项。", "info"));
   } else if (bad.length === 0) {
-    pane.append(notice("未发现缺失项。取词结果仍取决于目标程序。", "ok"));
+    pane.append(notice("必需项都已就绪。取词结果仍取决于目标程序。", "ok"));
   } else {
     pane.append(
       notice(
         `有 ${bad.length} 项没通过：${bad.map((d) => d.name).join("、")}。` +
-          "按上面每一行的说明装好或启动对应服务，取词才不会时灵时不灵。",
+          "能一键处理的，那一行有按钮；其他的请看说明。",
         "warn",
       ),
     );

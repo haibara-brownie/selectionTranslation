@@ -15,6 +15,10 @@ use std::io::Write;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+use super::{
+    Dep,
+    linux_setup::{self, Item, have},
+};
 use crate::logging;
 
 /// install.sh 会把 niri 的快捷键和窗口规则写到这里。
@@ -151,6 +155,13 @@ fn write_clipboard(text: Option<&str>) {
 
 /// 模拟一次 Ctrl+C，读走剪贴板内容，然后把剪贴板还原成原样。
 fn copy_via_ydotool() -> Result<String, String> {
+    if !have("ydotool") {
+        return Err(
+            "主选区里没有选中的文字，也没有安装 ydotool，不能改用模拟 Ctrl+C。\
+                    确认已选中文字，或到设置 → 关于 → 依赖自检里安装。"
+                .into(),
+        );
+    }
     let original = read_clipboard();
     logging::info(&format!(
         "走 Ctrl+C 兜底取词，先备份剪贴板（{} 字符）",
@@ -172,7 +183,7 @@ fn copy_via_ydotool() -> Result<String, String> {
     )
     .map_err(|e| {
         let msg = if e.is_empty() {
-            "ydotool 执行失败，请确认 ydotool 服务在跑：systemctl --user status ydotool".to_string()
+            "ydotool 执行失败，请到设置 → 关于 → 依赖自检里启用它的服务".to_string()
         } else {
             format!("ydotool 执行失败：{e}")
         };
@@ -223,6 +234,13 @@ fn copy_via_ydotool() -> Result<String, String> {
 pub fn grab(mode: &str) -> Result<String, String> {
     logging::info(&format!("开始取词，方式={mode}"));
 
+    // 不提前说清楚的话，用户看到的会是「主选区是空的」，以为自己没选中
+    if !have("wl-paste") {
+        let e = "没有安装 wl-clipboard，取不了词。请到设置 → 关于 → 依赖自检里安装。".to_string();
+        logging::warn(&e);
+        return Err(e);
+    }
+
     let result = match mode {
         "primary" => read_primary().ok_or_else(|| {
             "主选区是空的。可能是没有选中文本，或者这个应用不支持主选区\
@@ -253,63 +271,70 @@ pub fn grab(mode: &str) -> Result<String, String> {
     result
 }
 
-fn have(cmd: &str) -> bool {
-    Command::new("sh")
-        .arg("-c")
-        .arg(format!("command -v {cmd}"))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
+fn dep(item: Item, name: &str, ok: bool, note: String) -> Dep {
+    let (can_install, can_remove, why) = linux_setup::options(item, ok);
+    Dep {
+        name: name.into(),
+        ok,
+        note: match why {
+            Some(why) => format!("{note}。{why}"),
+            None => note,
+        },
+        id: Some(item.id()),
+        can_install,
+        can_remove,
+    }
 }
 
-/// 「关于」页的依赖自检：(名称, 是否就绪, 说明)
-pub fn deps_report() -> Vec<(String, bool, String)> {
+/// 「关于」页的依赖自检
+pub fn deps_report() -> Vec<Dep> {
     let mut out = Vec::new();
 
     let wl = have("wl-paste") && have("wl-copy");
-    out.push((
-        "wl-clipboard".into(),
+    out.push(dep(
+        Item::Clipboard,
+        "wl-clipboard",
         wl,
         if wl {
-            "已安装，主选区取词可用".into()
+            "已安装，主选区取词可用"
         } else {
-            "缺失，请安装：pac wl-clipboard".into()
-        },
+            "没有安装，取词不可用"
+        }
+        .into(),
     ));
 
     let yd = have("ydotool");
-    let yd_running = Command::new("systemctl")
-        .args(["--user", "is-active", "--quiet", "ydotool"])
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false);
-    out.push((
-        "ydotool".into(),
-        yd && yd_running,
-        match (yd, yd_running) {
-            (false, _) => "缺失，模拟 Ctrl+C 取词不可用：pac ydotool".into(),
-            (true, false) => "已安装但服务未运行：systemctl --user enable --now ydotool".into(),
-            (true, true) => "已安装且服务在运行，模拟 Ctrl+C 取词可用".into(),
-        },
+    let running = yd && linux_setup::service_running();
+    out.push(dep(
+        Item::Ydotool,
+        "ydotool（可选）",
+        running,
+        match (yd, running) {
+            (false, _) => "没有安装。只影响读不到主选区时的模拟 Ctrl+C",
+            (true, false) => "已安装，但服务没有运行，模拟 Ctrl+C 取词不可用",
+            (true, true) => "已安装且服务在运行，模拟 Ctrl+C 取词可用",
+        }
+        .into(),
     ));
 
     let kdl = niri_snippet_path();
-    let installed = kdl.exists();
-    out.push((
-        "niri 快捷键 / 窗口规则".into(),
+    let installed = kdl.parent().is_some_and(linux_setup::niri_ready);
+    out.push(dep(
+        Item::Niri,
+        "全局快捷键",
         installed,
         if installed {
-            format!("已安装：{}", kdl.display())
+            format!("niri 快捷键和窗口规则已配置：{}", kdl.display())
+        } else if linux_setup::uses_niri() {
+            "niri 里还没有配置快捷键和窗口规则".into()
         } else {
-            "未安装，运行仓库里的 install.sh 可自动写入".into()
+            "没有检测到 niri。请在系统的快捷键设置里新建一条，命令填 seltrans popup。配好后这里不会变化".into()
         },
     ));
 
     let log = logging::log_path();
     let has_log = log.exists();
-    out.push((
+    out.push(Dep::from((
         "运行日志".into(),
         true,
         if has_log {
@@ -321,7 +346,7 @@ pub fn deps_report() -> Vec<(String, bool, String)> {
         } else {
             format!("{}（还没有内容）", log.display())
         },
-    ));
+    )));
 
     out
 }

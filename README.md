@@ -27,6 +27,14 @@ Linux / macOS / Windows 上的全局划词翻译。**选中任意界面里的文
 
 **Debian / Ubuntu / Fedora**：从 [Releases](https://github.com/haibara-brownie/selectionTranslation/releases) 下 `.deb` / `.rpm` 装即可；不想装进系统就用 `.AppImage`，`chmod +x` 后直接跑。
 
+缺东西时打开「设置 → 关于 → 依赖自检」，可以一键安装，不用了也能一键移除：
+
+- **wl-clipboard**：取词必需。0.3.6 之后的 `.deb` / `.rpm` 会自动带上，AppImage 需要自己装。
+- **ydotool**（可选）：只在读不到主选区时用来模拟 `Ctrl+C`。装它会让你运行的程序都能模拟键盘输入，界面上会先说明。Ubuntu 25.10 及更早的仓库里只有不兼容的 0.x，不提供安装。
+- **niri 快捷键和窗口规则**：写入前备份，niri 校验不通过就还原。
+
+装卸系统软件会弹管理员授权。移除前会检查有没有别的软件依赖它，有就不移除。支持 Debian / Ubuntu、Fedora、Arch、openSUSE 及其衍生版。
+
 **Arch**：仓库里有 PKGBUILD，出来的是 pacman 管得着的正经包。
 
 ```bash
@@ -281,7 +289,7 @@ Unix 上权限是 `0600`（里面有 API key）。
 | **mac**：授权勾了还是不行 | 授权是进程启动时读的。勾完要退出 seltrans 再启动一次 |
 | **mac / Windows**：快捷键完全没反应 | 先确认托盘里有 seltrans 图标 —— 快捷键靠常驻进程监听，进程没在跑就不会有反应。从开始菜单 / 启动台启动一次，并在设置里打开开机自启 |
 | **mac / Windows**：快捷键没反应但程序在跑 | 组合被别的程序占了。看日志里「注册全局快捷键失败」，去设置页的「快捷键」换一组 |
-| **Linux**：模拟 Ctrl+C 无效 | `systemctl --user status ydotool` 看服务在不在 |
+| **Linux**：模拟 Ctrl+C 无效 | 「设置 → 关于 → 依赖自检」里点「启用」。还不行就用 `systemctl --user status ydotool` 看原因 |
 | **Linux**：键盘像卡住了 | 修饰键被卡在按下状态，执行 `ydotool key 29:0 97:0 42:0 54:0 56:0 100:0 125:0 126:0` |
 | **Linux**：快捷键没反应 | `niri validate` 看配置过没过；确认 `~/.local/bin` 在 PATH 里 |
 | **Linux**：托盘没图标 | `seltrans tray` 手动跑一下看报什么；面板需要提供 `org.kde.StatusNotifierWatcher` |

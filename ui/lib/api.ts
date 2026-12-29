@@ -59,7 +59,16 @@ export type Config = {
 };
 
 /** 「关于」页依赖自检的一行 */
-export type DepCheck = { name: string; ok: boolean; note: string };
+export type DepCheck = {
+  name: string;
+  ok: boolean;
+  note: string;
+  /** 能一键处理的才有 */
+  id: string | null;
+  canInstall: boolean;
+  canRemove: boolean;
+};
+export type DependencyPlan = { blockers: string[]; optional: string[]; steps: string[] };
 
 export type AboutInfo = {
   version: string;
@@ -118,6 +127,11 @@ export const api = {
   testConnection: (provider: Provider) => invoke<string>("test_connection", { provider }),
 
   about: () => invoke<AboutInfo>("about_info"),
+  dependencyPlan: (id: string, remove: boolean) =>
+    invoke<DependencyPlan>("dependency_plan", { id, remove }),
+  /** 会弹系统的管理员授权框，等用户处理完才返回 */
+  changeDependency: (id: string, remove: boolean) =>
+    invoke<void>("change_dependency", { id, remove }),
   openPath: (path: string) => invoke<void>("open_path", { path }),
 
   autostartEnabled: () => invoke<boolean>("autostart_enabled"),

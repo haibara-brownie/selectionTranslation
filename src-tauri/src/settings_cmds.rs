@@ -292,6 +292,9 @@ pub struct DepCheck {
     pub name: String,
     pub ok: bool,
     pub note: String,
+    pub id: Option<&'static str>,
+    pub can_install: bool,
+    pub can_remove: bool,
 }
 
 #[derive(Serialize)]
@@ -318,8 +321,87 @@ pub fn about_info() -> AboutInfo {
         os: std::env::consts::OS.to_string(),
         deps: selection::deps_report()
             .into_iter()
-            .map(|(name, ok, note)| DepCheck { name, ok, note })
+            .map(|d| DepCheck {
+                name: d.name,
+                ok: d.ok,
+                note: d.note,
+                id: d.id,
+                can_install: d.can_install,
+                can_remove: d.can_remove,
+            })
             .collect(),
+    }
+}
+
+/// 执行前给用户确认的内容。blockers 不为空表示还有软件依赖它，不能移除。
+#[derive(Serialize)]
+pub struct DependencyPlan {
+    pub blockers: Vec<String>,
+    pub optional: Vec<String>,
+    pub steps: Vec<String>,
+}
+
+#[cfg(target_os = "linux")]
+async fn with_dependency<T: Send + 'static>(
+    id: String,
+    run: impl FnOnce(selection::linux_setup::Item) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    let item = selection::linux_setup::Item::from_id(&id).ok_or("未知的依赖项")?;
+    tauri::async_runtime::spawn_blocking(move || run(item))
+        .await
+        .map_err(|_| "操作中断".to_string())?
+}
+
+#[tauri::command]
+pub async fn dependency_plan(id: String, remove: bool) -> Result<DependencyPlan, String> {
+    #[cfg(target_os = "linux")]
+    {
+        with_dependency(id, move |item| {
+            selection::linux_setup::plan(item, remove).map(|p| DependencyPlan {
+                blockers: p.blockers,
+                optional: p.optional,
+                steps: p.steps,
+            })
+        })
+        .await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (id, remove);
+        Err("仅限 Linux".into())
+    }
+}
+
+/// 一键安装或移除。界面传来的只有编号，包名和命令都写死在 core 里。
+#[tauri::command]
+pub async fn change_dependency(
+    window: tauri::WebviewWindow,
+    id: String,
+    remove: bool,
+) -> Result<(), String> {
+    if window.label() != crate::windows::SETTINGS {
+        return Err("只能在设置窗口中操作。".into());
+    }
+    #[cfg(target_os = "linux")]
+    {
+        // 连点两次会起两个包管理器互相等锁
+        static BUSY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        with_dependency(id, move |item| {
+            let _busy = BUSY.try_lock().map_err(|_| "正在处理另一项，请稍候。")?;
+            let result = selection::linux_setup::apply(item, remove);
+            let what = if remove { "移除" } else { "安装" };
+            match &result {
+                Ok(()) => logging::info(&format!("{what} {} 完成", item.id())),
+                Err(e) => logging::warn(&format!("{what} {} 失败：{e}", item.id())),
+            }
+            result
+        })
+        .await
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (id, remove);
+        Err("仅限 Linux".into())
     }
 }
 

@@ -316,6 +316,8 @@ fn main() {
             settings_cmds::test_connection,
             settings_cmds::about_info,
             settings_cmds::open_path,
+            settings_cmds::dependency_plan,
+            settings_cmds::change_dependency,
             settings_cmds::autostart_enabled,
             settings_cmds::set_autostart,
             settings_cmds::hotkeys,

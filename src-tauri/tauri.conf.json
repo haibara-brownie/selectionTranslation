@@ -37,6 +37,14 @@
     "category": "Utility",
     "shortDescription": "划词翻译",
     "longDescription": "选中文字按快捷键弹出译文，可切换提示词风格与大模型供应商。",
+    "linux": {
+      "deb": {
+        "depends": ["wl-clipboard"]
+      },
+      "rpm": {
+        "depends": ["wl-clipboard"]
+      }
+    },
     "macOS": {
       "signingIdentity": "-"
     }

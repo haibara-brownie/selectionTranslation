@@ -13,20 +13,58 @@
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::{deps_report, grab};
+pub mod linux_setup;
+#[cfg(target_os = "linux")]
+pub use linux::grab;
 
 #[cfg(target_os = "macos")]
 mod macos;
 #[cfg(target_os = "macos")]
-pub use macos::{deps_report, grab};
+use macos as platform;
+#[cfg(target_os = "macos")]
+pub use macos::grab;
 
 #[cfg(target_os = "windows")]
 mod windows;
 #[cfg(target_os = "windows")]
-pub use windows::{deps_report, grab, preview_clipboard};
+use windows as platform;
+#[cfg(target_os = "windows")]
+pub use windows::{grab, preview_clipboard};
 
 // 三家之外（BSD 之类）：不假装能取词，明确说没实现
 #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 mod unsupported;
 #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
-pub use unsupported::{deps_report, grab};
+use unsupported as platform;
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+pub use unsupported::grab;
+
+/// 「关于」页依赖自检的一项。
+pub struct Dep {
+    pub name: String,
+    pub ok: bool,
+    pub note: String,
+    /// 能在软件里一键处理的才有，目前只有 Linux
+    pub id: Option<&'static str>,
+    pub can_install: bool,
+    pub can_remove: bool,
+}
+impl From<(String, bool, String)> for Dep {
+    fn from((name, ok, note): (String, bool, String)) -> Self {
+        Self {
+            name,
+            ok,
+            note,
+            id: None,
+            can_install: false,
+            can_remove: false,
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub use linux::deps_report;
+#[cfg(not(target_os = "linux"))]
+pub fn deps_report() -> Vec<Dep> {
+    platform::deps_report().into_iter().map(Dep::from).collect()
+}
