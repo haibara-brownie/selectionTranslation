@@ -35,6 +35,7 @@ impl Drop for Com {
 struct Scheduler {
     root: ITaskFolder,
     sid: String,
+    account: Option<String>,
     session: u32,
     dir: String,
     _com: Com,
@@ -66,6 +67,27 @@ fn secure(sddl: &str) -> bool {
     }
 }
 
+/// DOMAIN\user of this process, looked up from the SID just as Task Scheduler does.
+/// Works for local, domain and Microsoft accounts. Without a name only the SID matches.
+fn account_name() -> Option<String> {
+    // SAFETY: the SID is borrowed from a live token buffer, outputs are bounded.
+    unsafe {
+        let own = identity(GetCurrentProcess()).ok()?;
+        let (mut name, mut domain) = ([0u16; 512], [0u16; 512]);
+        let (mut n, mut d, mut kind) = (name.len() as u32, domain.len() as u32, 0);
+        (LookupAccountSidW(
+            null(),
+            own.sid(),
+            name.as_mut_ptr(),
+            &mut n,
+            domain.as_mut_ptr(),
+            &mut d,
+            &mut kind,
+        ) != 0)
+            .then(|| format!("{}\\{}", string(domain.as_ptr()), string(name.as_ptr())))
+    }
+}
+
 impl Scheduler {
     fn new(exe: &str) -> R<Self> {
         let (sid, session) = account()?;
@@ -84,6 +106,7 @@ impl Scheduler {
             let root = service.GetFolder(&BSTR::from("\\")).map_err(|_| POLICY)?;
             Ok(Self {
                 root,
+                account: account_name(),
                 sid,
                 session,
                 dir,
@@ -108,8 +131,14 @@ impl Scheduler {
                 return Err(UNSAFE);
             }
             let xml = task.Xml().map_err(|_| POLICY)?.to_string();
-            let valid = inspect(&xml, role, &self.sid, &self.dir, key)?
-                && task.Enabled().map_err(|_| POLICY)?.0 != 0;
+            let valid = inspect(
+                &xml,
+                role,
+                &self.sid,
+                self.account.as_deref(),
+                &self.dir,
+                key,
+            )? && task.Enabled().map_err(|_| POLICY)?.0 != 0;
             Ok(Some(Snapshot { task, xml, valid }))
         }
     }

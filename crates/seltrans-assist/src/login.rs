@@ -99,10 +99,14 @@ pub fn definition(role: Role, sid: &str, dir: &str, key: &str) -> Result<String,
 
 /// Only a previously deployed, fixed application action can be repaired or removed.
 /// Return false for a recognized but disabled/outdated pair, Err for foreign tasks.
+///
+/// Task Scheduler stores the SID in the logon trigger as DOMAIN\user. `account` is
+/// that name for the same SID, so both spellings identify only the current user.
 pub fn inspect(
     xml: &str,
     role: Role,
     sid: &str,
+    account: Option<&str>,
     dir: &str,
     key: &str,
 ) -> Result<bool, &'static str> {
@@ -113,6 +117,11 @@ pub fn inspect(
     fn value<'a>(n: Node<'a, '_>, name: &str) -> Option<&'a str> {
         child(n, name)?.text()
     }
+    let owner = |user: Option<&str>| {
+        user.is_some_and(|u| {
+            u == sid || account.is_some_and(|a| a.to_lowercase() == u.to_lowercase())
+        })
+    };
     let doc = roxmltree::Document::parse(xml).map_err(|_| UNSAFE)?;
     let root = doc.root_element();
     let reg = child(root, "RegistrationInfo").ok_or(UNSAFE)?;
@@ -125,7 +134,7 @@ pub fn inspect(
     if !root.has_tag_name("Task")
         || value(reg, "Source") != Some(SOURCE)
         || principals.children().filter(Node::is_element).count() != 1
-        || value(principal, "UserId") != Some(sid)
+        || !owner(value(principal, "UserId"))
         || actions.children().filter(Node::is_element).count() != 1
         || !value(action, "Command").is_some_and(|s| s.eq_ignore_ascii_case(&expected))
         || !value(action, "WorkingDirectory").is_some_and(|s| s.eq_ignore_ascii_case(dir))
@@ -150,7 +159,7 @@ pub fn inspect(
         (Role::Reader, []) => true,
         (Role::Tray, [t]) => {
             t.has_tag_name("LogonTrigger")
-                && value(*t, "UserId") == Some(sid)
+                && owner(value(*t, "UserId"))
                 && value(*t, "Enabled") != Some("false")
                 && child(*t, "Repetition").is_none()
         }
@@ -235,6 +244,74 @@ mod tests {
     const SID: &str = "S-1-5-21-1-2-3-1001";
     const DIR: &str = r"C:\Program Files\Seltrans";
     const KEY: &str = "Alt+Shift+T";
+    fn inspect(
+        xml: &str,
+        role: Role,
+        sid: &str,
+        dir: &str,
+        key: &str,
+    ) -> Result<bool, &'static str> {
+        super::inspect(xml, role, sid, Some(r"PC\Zoë 用户"), dir, key)
+    }
+    /// What Windows 11 returns after registering `definition`: reordered, defaults
+    /// dropped, and the trigger's SID replaced by the account name.
+    fn stored(role: Role, trigger_user: &str) -> String {
+        let (triggers, level, file, args) = match role {
+            Role::Tray => (
+                format!(
+                    "<Triggers><LogonTrigger><UserId>{trigger_user}</UserId></LogonTrigger></Triggers>"
+                ),
+                "",
+                "seltrans.exe",
+                "tray --login",
+            ),
+            Role::Reader => (
+                "<Triggers />".into(),
+                "<RunLevel>HighestAvailable</RunLevel>",
+                "seltrans-assist.exe",
+                "--reader Alt+Shift+T",
+            ),
+        };
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Source>{SOURCE}</Source><URI>\task</URI></RegistrationInfo>
+  <Principals><Principal id="Owner"><UserId>{SID}</UserId><LogonType>InteractiveToken</LogonType>{level}</Principal></Principals>
+  <Settings>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <IdleSettings><StopOnIdleEnd>true</StopOnIdleEnd></IdleSettings>
+  </Settings>
+  {triggers}
+  <Actions Context="Owner"><Exec><Command>{DIR}\{file}</Command><Arguments>{args}</Arguments><WorkingDirectory>{DIR}</WorkingDirectory></Exec></Actions>
+</Task>"#
+        )
+    }
+    #[test]
+    fn accept_tasks_as_stored_by_windows() {
+        assert_eq!(
+            inspect(&stored(Role::Reader, ""), Role::Reader, SID, DIR, KEY),
+            Ok(true)
+        );
+        for user in [SID, r"PC\Zoë 用户", r"pc\zoË 用户"] {
+            assert_eq!(
+                inspect(&stored(Role::Tray, user), Role::Tray, SID, DIR, KEY),
+                Ok(true)
+            );
+        }
+        for user in ["S-1-5-21-1-2-3-1002", r"PC\other", "Zoë 用户", ""] {
+            assert_eq!(
+                inspect(&stored(Role::Tray, user), Role::Tray, SID, DIR, KEY),
+                Ok(false)
+            );
+        }
+        let xml = stored(Role::Tray, r"PC\Zoë 用户");
+        assert_eq!(
+            super::inspect(&xml, Role::Tray, SID, None, DIR, KEY),
+            Ok(false)
+        );
+    }
     #[test]
     fn interactive_login_starts_only_the_limited_tray() {
         for role in [Role::Reader, Role::Tray] {
