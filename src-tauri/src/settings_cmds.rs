@@ -166,6 +166,8 @@ pub fn save_config(window: tauri::WebviewWindow, config: UiConfig) -> Result<(),
     c.popup_width = config.popup_width;
     c.popup_height = config.popup_height;
     c.save().map_err(|e| format!("配置写入失败：{e}"))?;
+    #[cfg(windows)]
+    seltrans_assist::client::set_mode(&c.selection_mode);
 
     // 托盘菜单里列着供应商和提示词，还带当前项的勾选 —— 不刷新的话，
     // 用户在设置页里改完，托盘上还是旧的，点一下就切回去了

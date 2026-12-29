@@ -3,6 +3,8 @@ pub mod access;
 #[cfg(windows)]
 pub mod client;
 #[cfg(windows)]
+mod copy;
+#[cfg(windows)]
 mod helper;
 pub mod policy;
 pub mod protocol;

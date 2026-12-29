@@ -1,9 +1,9 @@
-//! 先检查窗口、桌面、令牌和敏感控件。UIA 或同级原生编辑控件复制。
-//! 不改变进程权限、不模拟按键。无法确认的目标只允许用户手动导入。
-#[path = "windows_copy.rs"]
-mod native_copy;
+//! Windows 取词：先读 UI Automation 选区，读不到再模拟复制并还原剪贴板。
+//!
+//! 实现在 `seltrans-assist`，普通窗口由主程序调用，管理员窗口由取词助手调用，
+//! 两边走同一套检查。不改变进程权限；密码框、锁屏和权限更高的窗口一律停止。
 use crate::logging;
-use seltrans_assist::access::{Target, capture, foreground, on_desktop};
+use seltrans_assist::access::{capture, foreground, on_desktop};
 use seltrans_assist::policy::*;
 use std::{
     sync::atomic::{AtomicBool, Ordering},
@@ -11,7 +11,17 @@ use std::{
 };
 
 pub fn grab(mode: &str) -> Result<String, String> {
-    let deadline = Instant::now() + Duration::from_millis(1500);
+    let result = capture_selection(mode);
+    // 不记原文，日志可能被用户贴到 issue 里
+    match &result {
+        Ok(text) => logging::info(&format!("取词成功：{} 字符", text.chars().count())),
+        Err(e) => logging::warn(&format!("取词失败，方式={mode}：{e}")),
+    }
+    result
+}
+
+fn capture_selection(mode: &str) -> Result<String, String> {
+    let deadline = Instant::now() + CAPTURE;
     let mode = mode.to_owned();
     let target = foreground()?;
     // Bound both caller wait and the number of potentially blocked UIA providers.
@@ -31,12 +41,10 @@ pub fn grab(mode: &str) -> Result<String, String> {
         .name("seltrans-grab".into())
         .spawn(move || {
             let _reset = reset;
-            let _ = tx.send(capture(target, &mode, |verify| {
-                native_copy::copy(target, deadline, verify)
-            }));
+            let _ = tx.send(capture(target, &mode, deadline));
         })
         .map_err(|_| UNKNOWN)?;
-    rx.recv_timeout(deadline.saturating_duration_since(Instant::now()))
+    rx.recv_timeout(CAPTURE + Duration::from_millis(100))
         .map_err(|_| TIMEOUT)?
         .map_err(String::from)
 }
@@ -62,14 +70,14 @@ pub fn deps_report() -> Vec<(String, bool, String)> {
             "普通桌面可读取同一用户的选区，取决于控件是否支持 TextPattern。".into(),
         ),
         (
-            "同级复制".into(),
+            "模拟复制".into(),
             true,
-            "仅支持可核验的标准编辑控件，剪贴板原有图片、富文本等格式时跳过。".into(),
+            "读不到选区时先发 Ctrl+Insert 再发 Ctrl+C，随后还原剪贴板。命令行窗口只发 Ctrl+Insert，不会中断正在运行的命令。".into(),
         ),
         (
             "管理员窗口".into(),
             true,
-            "目标权限更高时，请在原应用复制，粘贴到浮窗，核对后翻译。".into(),
+            "在设置 → 通用开启管理员窗口取词助手后可直接取词。未开启时请在原应用复制，再到浮窗预览。".into(),
         ),
     ]
 }

@@ -1,28 +1,39 @@
-//! Normal-integrity side. No helper command channel. The only input is one
-//! authorized task. Only explicit settings actions may invoke the setup utility.
+//! Normal-integrity side. The helper accepts no commands, only the capture mode.
+//! The only input is one authorized task. Only explicit settings actions may invoke the setup utility.
 use crate::{
     access::{Owned, foreground, identity, on_desktop},
+    policy::{HIGH, MEDIUM},
     protocol::*,
     trust::*,
 };
 use std::{
     ptr::{null, null_mut},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicU8, Ordering},
     time::{Duration, Instant},
 };
 use windows_sys::Win32::{
     Foundation::*,
-    Security::{Authorization::*, SECURITY_ATTRIBUTES},
+    Security::{Authorization::*, *},
     Storage::FileSystem::*,
-    System::{Com::*, Pipes::*, SystemInformation::GetTickCount64, Threading::*},
+    System::{
+        Com::*, Environment::GetCommandLineW, Pipes::*, SystemInformation::GetTickCount64,
+        Threading::*,
+    },
     UI::{Shell::*, WindowsAndMessaging::*},
 };
 
+static MODE: AtomicU8 = AtomicU8::new(b'a');
+/// Capture mode for the helper. Also reaches a session that is already running.
+pub fn set_mode(mode: &str) {
+    MODE.store(encode_mode(mode), Ordering::Release);
+}
+
 pub fn available() -> Result<(), &'static str> {
-    if !on_desktop()
-        || !crate::access::unlocked()
-        || identity(unsafe { GetCurrentProcess() })?.integrity != 0x2000
-    {
+    let own = identity(unsafe { GetCurrentProcess() })?;
+    if own.integrity == HIGH && own.elevation == TokenElevationTypeDefault {
+        return Err("系统未启用 UAC，主程序已能直接读取管理员窗口，无需助手。");
+    }
+    if !on_desktop() || !crate::access::unlocked() || own.integrity != MEDIUM {
         return Err("请从普通用户桌面以标准权限运行主程序。");
     }
     installation(APP).map(|_| ())
@@ -59,8 +70,8 @@ fn server() -> Result<Owned, &'static str> {
             PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
             PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_NOWAIT | PIPE_REJECT_REMOTE_CLIENTS,
             1,
-            128,
-            MAX_FRAME as u32,
+            16,               // out: capture mode
+            MAX_FRAME as u32, // in: captured text
             0,
             &sa,
         );
@@ -79,15 +90,98 @@ impl Drop for Apartment {
         }
     }
 }
-pub fn normal_process() -> bool {
-    identity(unsafe { GetCurrentProcess() }).is_ok_and(|id| id.integrity == 0x2000)
+#[derive(Debug, PartialEq, Eq)]
+pub enum Start {
+    /// Normal rights, or a system without UAC where nothing else exists.
+    Here,
+    /// A copy with normal rights was started. This process should exit.
+    Handed,
+    Refused,
+}
+
+/// Never construct a WebView with elevated rights if the user also has a normal token.
+/// Started from an elevated terminal or installer, hand over to the desktop's token.
+pub fn start() -> Start {
+    match identity(unsafe { GetCurrentProcess() }) {
+        Ok(own) if own.integrity == MEDIUM => Start::Here,
+        Ok(own) if own.integrity == HIGH && own.elevation == TokenElevationTypeDefault => {
+            Start::Here
+        }
+        Ok(own) if own.integrity == HIGH && relaunch().is_some() => Start::Handed,
+        _ => Start::Refused,
+    }
+}
+
+fn relaunch() -> Option<()> {
+    // SAFETY: handles are checked and owned. The command line is our own, copied into
+    // a writable buffer, and the program path comes from the system.
+    unsafe {
+        let mut pid = 0;
+        GetWindowThreadProcessId(GetShellWindow(), &mut pid);
+        let shell = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if shell.is_null() {
+            return None;
+        }
+        let shell = Owned(shell);
+        let (own, desktop) = (identity(GetCurrentProcess()).ok()?, identity(shell.0).ok()?);
+        // An elevated or foreign shell would only start another process like this one.
+        if desktop.integrity != MEDIUM || !own.same_user(&desktop) || own.session != desktop.session
+        {
+            return None;
+        }
+        let mut token = null_mut();
+        if OpenProcessToken(shell.0, TOKEN_DUPLICATE | TOKEN_QUERY, &mut token) == 0 {
+            return None;
+        }
+        let token = Owned(token);
+        let mut primary = null_mut();
+        if DuplicateTokenEx(
+            token.0,
+            TOKEN_QUERY
+                | TOKEN_DUPLICATE
+                | TOKEN_ASSIGN_PRIMARY
+                | TOKEN_ADJUST_DEFAULT
+                | TOKEN_ADJUST_SESSIONID,
+            null(),
+            SecurityImpersonation,
+            TokenPrimary,
+            &mut primary,
+        ) == 0
+        {
+            return None;
+        }
+        let primary = Owned(primary);
+        let exe = wide(std::env::current_exe().ok()?);
+        let mut command = wide(string(GetCommandLineW()));
+        let startup = STARTUPINFOW {
+            cb: size_of::<STARTUPINFOW>() as u32,
+            ..Default::default()
+        };
+        let mut process = PROCESS_INFORMATION::default();
+        if CreateProcessWithTokenW(
+            primary.0,
+            0,
+            exe.as_ptr(),
+            command.as_mut_ptr(),
+            0,
+            null(),
+            null(),
+            &startup,
+            &mut process,
+        ) == 0
+        {
+            return None;
+        }
+        drop((Owned(process.hProcess), Owned(process.hThread)));
+        Some(())
+    }
 }
 
 pub fn manage(remove: bool, key: &str) -> Result<(), &'static str> {
     use crate::{login::*, scheduler::*};
     available()?;
     let own = identity(unsafe { GetCurrentProcess() })?;
-    if own.elevation != windows_sys::Win32::Security::TokenElevationTypeLimited {
+    if own.elevation != TokenElevationTypeLimited {
         return Err(ACCOUNT);
     }
     let dir = installation(APP)?;
@@ -206,9 +300,19 @@ fn receive(
     let start = Instant::now();
     let mut buffer = vec![0; MAX_FRAME];
     let mut ready = false;
+    let mut sent = None;
     while !stop.load(Ordering::Acquire) {
         if !crate::login::connected_in_time(ready, start.elapsed()) {
             return Err(START_FAILED);
+        }
+        let mode = MODE.load(Ordering::Acquire);
+        if sent != Some(mode) {
+            let mut n = 0;
+            // SAFETY: one byte from a local, the pipe is non-blocking.
+            if unsafe { WriteFile(pipe.0, &mode, 1, &mut n, null_mut()) } == 0 || n != 1 {
+                return Err(DISCONNECTED);
+            }
+            sent = Some(mode);
         }
         unsafe {
             let mut n = 0;

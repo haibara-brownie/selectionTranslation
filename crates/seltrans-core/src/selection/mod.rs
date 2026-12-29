@@ -6,9 +6,9 @@
 //! |---|---|---|
 //! | Linux / Wayland | 主选区（`wl-paste --primary`），划完词就能读 | 模拟 Ctrl+C（ydotool） |
 //! | macOS | 辅助功能 API 读 `kAXSelectedTextAttribute` | 模拟 ⌘C |
-//! | Windows | UI Automation 选区 | 同级原生控件复制，无法核实时手动预览 |
+//! | Windows | UI Automation 选区 | 模拟 Ctrl+Insert / Ctrl+C，管理员窗口由取词助手完成 |
 //!
-//! 在浮窗显示前取词。Windows 只发定向复制消息，不发送键盘事件。
+//! 必须在浮窗显示前取词：模拟复制的按键发给当前有焦点的窗口。
 
 #[cfg(target_os = "linux")]
 mod linux;

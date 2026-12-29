@@ -37,14 +37,6 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-# 手动预览只读文本，不模拟键盘。
+# 手动预览只读文本。取词和剪贴板还原在 seltrans-assist，与取词助手共用。
 arboard = { version = "3.6.1", default-features = false }
-windows-sys = { version = "0.61.2", features = [
-    "Win32_Foundation",
-    "Win32_System_DataExchange",
-    "Win32_System_Memory",
-    "Win32_UI_Controls",
-    "Win32_UI_WindowsAndMessaging",
-] }
-
 seltrans-assist = { path = "../seltrans-assist" }

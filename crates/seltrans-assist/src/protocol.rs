@@ -1,4 +1,5 @@
-//! Tiny bounded, one-way protocol. Only the elevated side sends data.
+//! Tiny bounded protocol. Only the elevated side sends data. The client may only
+//! select one of three capture modes, a single byte each.
 pub const MAX_FRAME: usize = 262_400;
 pub const REFUSED: &str = "无法核验取词助手身份，已停用。";
 pub const STALE: &str = "窗口已切换或选区已过期，请重新按快捷键。";
@@ -10,6 +11,30 @@ pub fn launch_failure(cancelled: bool) -> &'static str {
     if cancelled { CANCELLED } else { START_FAILED }
 }
 pub const OCCUPIED: &str = "取词助手无法注册当前翻译快捷键。";
+
+/// How long a captured selection stays valid, measured from the key press.
+const FRESH: u64 = crate::policy::CAPTURE.as_millis() as u64 + 400;
+
+pub fn encode_mode(mode: &str) -> u8 {
+    match mode {
+        "primary" => b'p',
+        "clipboard" => b'c',
+        _ => b'a',
+    }
+}
+/// The last of the pending mode bytes. Anything else ends the session.
+pub fn decode_mode(bytes: &[u8]) -> Result<&'static str, &'static str> {
+    let mut mode = Err(REFUSED);
+    for byte in bytes {
+        mode = Ok(match byte {
+            b'p' => "primary",
+            b'c' => "clipboard",
+            b'a' => "auto",
+            _ => return Err(REFUSED),
+        });
+    }
+    mode
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Shortcut {
@@ -85,6 +110,8 @@ pub fn decode(
         "protected" => return Ok(Event::Error(crate::policy::PROTECTED)),
         "unknown" => return Ok(Event::Error(crate::policy::UNKNOWN)),
         "empty" => return Ok(Event::Error(crate::policy::NO_TEXT)),
+        "held" => return Ok(Event::Error(crate::policy::HELD)),
+        "busy" => return Ok(Event::Error(crate::policy::CLIP_BUSY)),
         "timeout" => return Ok(Event::Stop(crate::policy::TIMEOUT)),
         _ => {}
     }
@@ -105,7 +132,7 @@ pub fn decode(
     if pid == 0
         || hwnd == 0
         || current != Some((pid, hwnd))
-        || !matches!(now.checked_sub(stamp), Some(0..=1900))
+        || now.checked_sub(stamp).is_none_or(|age| age > FRESH)
     {
         return Ok(Event::Error(STALE));
     }
@@ -134,6 +161,17 @@ mod tests {
             ));
         }
         assert!(decode(&vec![0; MAX_FRAME + 1], 0, None).is_err());
+    }
+    #[test]
+    fn client_can_only_select_a_mode() {
+        for mode in ["auto", "primary", "clipboard"] {
+            assert_eq!(decode_mode(&[encode_mode(mode)]), Ok(mode));
+        }
+        assert_eq!(decode_mode(&[encode_mode("legacy")]), Ok("auto"));
+        assert_eq!(decode_mode(b"cap"), Ok("primary"));
+        for bad in [&b""[..], b"x", b"p run"] {
+            assert_eq!(decode_mode(bad), Err(REFUSED));
+        }
     }
     #[test]
     fn default_and_custom_shortcuts_only() {
@@ -166,7 +204,7 @@ mod tests {
         );
         for (time, window) in [
             (999, None),
-            (3000, Some((5, 11))),
+            (1000 + FRESH + 1, Some((5, 11))),
             (1100, Some((5, 22))),
             (1100, Some((6, 11))),
         ] {

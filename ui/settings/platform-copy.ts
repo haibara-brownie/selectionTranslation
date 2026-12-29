@@ -57,15 +57,15 @@ const windows: SettingsPlatformCopy = {
   selectionModes: {
     auto: {
       label: "自动（推荐）",
-      note: "优先只读选区，失败时尝试同级标准编辑控件复制。",
+      note: "先用 UI Automation 读取选区（不碰剪贴板）；读不到再模拟复制，之后还原剪贴板。",
     },
     primary: {
       label: "仅 UI Automation",
       note: "只读选区，不显示剪贴板入口。需要时可自行粘贴。",
     },
     clipboard: {
-      label: "仅复制取词",
-      note: "同级标准编辑控件直接复制选区。剪贴板有图片、富文本时跳过。助手对高权限目标只用 UIA。",
+      label: "仅模拟复制",
+      note: "始终模拟复制，覆盖面最广。会临时改写剪贴板再还原，图片、富文本和文件也会还原。",
     },
   },
   popupNotice: null,

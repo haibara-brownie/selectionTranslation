@@ -28,11 +28,11 @@ test("macOS 设置页描述辅助功能，不显示 Wayland 限制", () => {
   assert.equal(copy.popupNotice, null);
 });
 
-test("Windows 旧 clipboard 配置保留复制取词，保留纯 UIA 选项", () => {
+test("Windows 说明模拟复制会还原剪贴板，保留纯 UIA 选项", () => {
   const win = settingsPlatformCopy("windows");
-  assert.doesNotMatch(JSON.stringify(win), /Ctrl\+|模拟复制|管理员身份运行/);
-  assert.match(win.selectionModes.clipboard.note, /同级标准编辑控件直接复制/);
-  assert.match(win.selectionModes.auto.note, /优先只读选区/);
+  assert.doesNotMatch(JSON.stringify(win), /管理员身份运行/);
+  assert.match(win.selectionModes.clipboard.note, /模拟复制.*还原/);
+  assert.match(win.selectionModes.auto.note, /UI Automation.*模拟复制.*还原剪贴板/);
   assert.match(win.selectionModes.primary.note, /不显示剪贴板入口/);
   assert.match(win.selectionIntro, /管理员窗口/);
 });

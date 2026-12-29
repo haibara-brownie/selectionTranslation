@@ -179,13 +179,25 @@ fn set_wayland_app_id(id: &str) {
 #[cfg(not(target_os = "linux"))]
 fn set_wayland_app_id(_id: &str) {}
 
-fn main() {
-    #[cfg(windows)]
-    if !seltrans_assist::client::normal_process() {
-        // Never construct a privileged WebView or start the translation client.
-        eprintln!("请用普通权限启动划词翻译。");
-        return;
+/// 发布版没有控制台，不弹框的话用户只会看到「双击没反应」。
+#[cfg(windows)]
+fn refuse_elevated() {
+    use windows_sys::{Win32::UI::WindowsAndMessaging::*, w};
+    logging::warn("无法切换到普通权限，已退出");
+    // SAFETY: static strings, no owner window.
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            w!(
+                "划词翻译不能以管理员身份运行，自动切换到普通权限也没有成功。\n\n请从开始菜单或资源管理器直接打开。要读取管理员窗口，可在设置 → 通用开启取词助手。"
+            ),
+            w!("划词翻译"),
+            MB_OK | MB_ICONWARNING,
+        );
     }
+}
+
+fn main() {
     let args: Vec<String> = std::env::args().collect();
     let (cmd, req, page) = parse(&args);
 
@@ -201,6 +213,17 @@ fn main() {
         logging::startup(&cmd);
         if let Some(code) = headless::run(&cmd, &args) {
             std::process::exit(code);
+        }
+    }
+
+    #[cfg(windows)]
+    {
+        use seltrans_assist::client::{Start, start};
+        match start() {
+            Start::Here => {}
+            // 从管理员终端或安装程序启动时，换成桌面的普通权限重新打开
+            Start::Handed => return,
+            Start::Refused => return refuse_elevated(),
         }
     }
 

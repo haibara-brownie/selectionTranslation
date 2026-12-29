@@ -175,6 +175,7 @@ mod session {
         let key = hotkey::current().0;
         shortcut(&key)?;
         client::available()?;
+        client::set_mode(&seltrans_core::config::Config::load().selection_mode);
         if scheduler::status(&key)? != Grant::Installed {
             return Err(PARTIAL.into());
         }

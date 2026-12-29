@@ -53,3 +53,5 @@
 - [2026-09-03 11:05] 手法 | 三方对账：TCC 库里 `csreq` 解码（`xxd -r -p | csreq -r- -t`）vs 内核 `csops` vs 磁盘 `codesign -dvvv --arch`。只看 `codesign` 会被骗——它报的是文件里的签名，不是 Security 框架实际采信的身份 | 写进 docs/发版.md
 - [2026-09-03 11:40] 发布 | 打 **v0.3.5** tag（macOS ad-hoc 签名修复 + Sequoia 放行说明）。AUR PKGBUILD/.SRCINFO 在 Mac 上手工跟到 0.3.5（没有 makepkg，`.SRCINFO` 是照上次的 diff 手改的，只动了 pkgver/source/sha256 三行）| 等发版 CI 出七个产物，验 dmg 签名后再点发布
 - [2026-09-03 11:20] 发布 | **v0.3.5 正式发布**（非草稿，7 个产物）。CI 打的 universal dmg 验过：两个 slice 都有 ad-hoc 签名、资源封印、Security 采信的身份 = 两个 slice 的 cdhash，`AXIsProcessTrusted` 能对上。本机 /Applications 里仍是手工补签的 0.3.4，功能等价，没换——换了 cdhash 又变，要重新授权 | Release: https://github.com/haibara-brownie/selectionTranslation/releases/tag/v0.3.5
+- [2026-12-29 15:50] 修 bug | **Windows 取词助手永远授权不了**：任务计划程序把登录触发器里的 SID 存成 `电脑名\用户名`，回读校验只认 SID，于是每次都回滚。改为同时接受由 SID 反查出的账户名。单测原来只校验自己生成的 XML，补了 Windows 实际存下来的样子 | `login.rs` / `scheduler.rs`
+- [2026-12-29 15:50] 修 bug | **Windows 恢复模拟复制兜底**，普通窗口和管理员窗口共用 `seltrans-assist/src/copy.rs`。剪贴板图片只备份原始格式：位图经 CF_DIB 转一圈，Windows 会让像素偏移 3 列。等字母键松开再抬修饰键，否则按住不放会把字母连发进原文 | 真机矩阵：WPF / WinForms / conhost / Windows Terminal 普通与管理员各一遍，加 Chrome、计算器

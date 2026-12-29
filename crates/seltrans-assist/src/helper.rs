@@ -1,14 +1,14 @@
-//! Elevated side. No service, settings, API clients, clipboard, shell commands or
-//! logs. The only registration lasts for this user-authorized interactive session.
+//! Elevated side. No service, settings, API clients, shell commands or logs. The
+//! clipboard is borrowed only to copy from a window without a UIA selection. The only registration lasts for this user-authorized interactive session.
 use crate::{
     access::{Owned, Target, access, capture, foreground, identity, on_desktop},
-    policy::{Access, NO_TEXT, PROTECTED},
+    policy::{CAPTURE, CLIP_BUSY, HELD, NO_TEXT, PROTECTED, helper_serves},
     protocol::*,
     trust::*,
 };
 use std::{
     ptr::{null, null_mut},
-    time::Duration,
+    time::{Duration, Instant},
 };
 use windows_sys::Win32::{
     Foundation::*,
@@ -44,12 +44,35 @@ fn send(pipe: &Owned, frame: &str) -> Result<(), &'static str> {
     }
     Ok(())
 }
-fn connected(pipe: &Owned, app: &Owned) -> bool {
-    // Inspect only the connection state; unexpected inbound bytes end this session.
+/// Still the same client. Pick up a changed capture mode; any other input ends the session.
+fn connected(pipe: &Owned, app: &Owned, mode: &mut &'static str) -> bool {
     let mut n = 0;
-    alive(app)
-        && unsafe { PeekNamedPipe(pipe.0, null_mut(), 0, null_mut(), &mut n, null_mut()) != 0 }
-        && n == 0
+    if !alive(app)
+        || unsafe { PeekNamedPipe(pipe.0, null_mut(), 0, null_mut(), &mut n, null_mut()) } == 0
+    {
+        return false;
+    }
+    if n == 0 {
+        return true;
+    }
+    let mut bytes = [0u8; 16];
+    let mut read = 0;
+    // SAFETY: bounded buffer. The pipe is non-blocking and has data.
+    if unsafe {
+        ReadFile(
+            pipe.0,
+            bytes.as_mut_ptr(),
+            bytes.len() as u32,
+            &mut read,
+            null_mut(),
+        )
+    } == 0
+    {
+        return false;
+    }
+    decode_mode(&bytes[..read as usize])
+        .map(|m| *mode = m)
+        .is_ok()
 }
 
 fn hotkey(message: &MSG, key: Shortcut) -> bool {
@@ -72,26 +95,21 @@ fn hotkey(message: &MSG, key: Shortcut) -> bool {
         && (down(0x5b) || down(0x5c)) == (key.mods & 8 != 0)
 }
 
-fn selected(t: Target) -> Result<Option<String>, &'static str> {
+fn selected(t: Target, mode: &str, deadline: Instant) -> Result<Option<String>, &'static str> {
     let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, t.pid) };
     if handle.is_null() {
         return Err(REFUSED);
     }
     let process = Owned(handle);
-    match access(process.0)? {
-        Access::ReadOnly => Ok(None), // normal GUI handles its own UIA/copy path
-        Access::Peer => {
-            if t.edit.is_none() || foreground()? != t {
-                return Err(REFUSED);
-            }
-            // This process must be high (0x3000); peers are never system processes.
-            let text = capture(t, "primary", |_| Err(REFUSED))?;
-            if foreground()? != t || access(process.0)? != Access::Peer {
-                return Err(REFUSED);
-            }
-            Ok(Some(text))
-        }
+    access(process.0)?;
+    if !helper_serves(identity(process.0)?.integrity) {
+        return Ok(None); // the normal client reads this window itself
     }
+    let text = capture(t, mode, deadline)?;
+    if foreground()? != t || access(process.0).is_err() {
+        return Err(REFUSED);
+    }
+    Ok(Some(text))
 }
 
 pub fn run_helper() -> Result<(), &'static str> {
@@ -146,7 +164,9 @@ pub fn run_helper() -> Result<(), &'static str> {
     }
     let _registration = Registration;
     send(&pipe, "ready")?;
-    while connected(&pipe, &app) {
+    // Leave the clipboard alone until the client has sent the user's setting.
+    let mut mode = "primary";
+    while connected(&pipe, &app, &mut mode) {
         // A UAC switch can occur when the user opens the target app. Keep
         // the session idle on that desktop; do not inspect or replay its input.
         let mut message = MSG::default();
@@ -156,7 +176,10 @@ pub fn run_helper() -> Result<(), &'static str> {
                 continue;
             }
         }
-        if !crate::access::unlocked() || !hotkey(&message, key) || !connected(&pipe, &app) {
+        if !crate::access::unlocked()
+            || !hotkey(&message, key)
+            || !connected(&pipe, &app, &mut mode)
+        {
             continue;
         }
         let stamp = unsafe { GetTickCount64() };
@@ -172,23 +195,24 @@ pub fn run_helper() -> Result<(), &'static str> {
             return Err(REFUSED);
         }
         if foreground().ok() != Some(t)
-            || !connected(&pipe, &app)
+            || !connected(&pipe, &app, &mut mode)
             || unsafe { GetTickCount64() }.saturating_sub(stamp) > 350
         {
             send(&pipe, "unknown")?;
             continue;
         }
+        let deadline = Instant::now() + CAPTURE;
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
         std::thread::Builder::new()
             .spawn(move || {
-                let _ = tx.send(selected(t));
+                let _ = tx.send(selected(t, mode, deadline));
             })
             .map_err(|_| DISCONNECTED)?;
-        let Ok(result) = rx.recv_timeout(Duration::from_millis(1500)) else {
+        let Ok(result) = rx.recv_timeout(CAPTURE + Duration::from_millis(100)) else {
             // Process exit also ends a hung UIA provider call. No further requests.
             return send(&pipe, "timeout");
         };
-        if !connected(&pipe, &app) {
+        if !connected(&pipe, &app, &mut mode) {
             break;
         }
         // The grant may have been revoked while UI Automation was running.
@@ -204,6 +228,8 @@ pub fn run_helper() -> Result<(), &'static str> {
             Ok(None) => send(&pipe, &format!("normal {stamp} {} {}", t.pid, t.hwnd))?,
             Err(PROTECTED) => send(&pipe, "protected")?,
             Err(NO_TEXT) => send(&pipe, "empty")?,
+            Err(HELD) => send(&pipe, "held")?,
+            Err(CLIP_BUSY) => send(&pipe, "busy")?,
             Err(_) => send(&pipe, "unknown")?,
         }
     }
